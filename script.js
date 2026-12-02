@@ -116,13 +116,7 @@ async function loadGitHubData() {
     $("fullVersionList").innerHTML = empty; $("changelogList").innerHTML = empty;
   }
 }
-function moveIndicator() {
-  const nav = $("mainNav"), active = nav?.querySelector(".nav-item.active"), indicator = $("navIndicator");
-  if (!nav || !active || !indicator) return;
-  const navRect = nav.getBoundingClientRect(), itemRect = active.getBoundingClientRect();
-  indicator.style.width = `${itemRect.width}px`;
-  indicator.style.transform = `translateX(${itemRect.left - navRect.left}px)`;
-}
+function moveIndicator() { /* Text-only centered navigation has no sliding indicator. */ }
 function activateTab(name) {
   document.querySelectorAll(".nav-item").forEach(b => b.classList.toggle("active",b.dataset.tab===name));
   document.querySelectorAll(".tab-panel").forEach(panel => {
@@ -174,77 +168,52 @@ $("supportForm").addEventListener("submit",e=>{
 $("year").textContent=new Date().getFullYear();
 loadVersion(); loadGitHubData();
 
-// Interactive background particles: points gently brighten around the pointer.
+// Static-feeling topographic wave field: no pointer tracking or bright particle glow.
 (() => {
   const canvas = document.getElementById('particleCanvas');
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let width = 0, height = 0, dpr = 1, points = [], frame = 0;
-  const pointer = { x: -1000, y: -1000, active: false };
-
+  let width = 0, height = 0, dpr = 1, points = [], raf = 0;
   function resize() {
     dpr = Math.min(window.devicePixelRatio || 1, 2);
-    width = window.innerWidth;
-    height = window.innerHeight;
-    canvas.width = Math.round(width * dpr);
-    canvas.height = Math.round(height * dpr);
-    canvas.style.width = width + 'px';
-    canvas.style.height = height + 'px';
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const gap = width < 700 ? 31 : 27;
-    points = [];
-    for (let y = 18; y < height; y += gap) {
-      for (let x = 16; x < width; x += gap) {
-        points.push({
-          x: x + (Math.random() - 0.5) * 8,
-          y: y + (Math.random() - 0.5) * 8,
-          phase: Math.random() * Math.PI * 2,
-          glow: 0
-        });
-      }
+    width = window.innerWidth; height = Math.max(document.documentElement.scrollHeight, window.innerHeight);
+    canvas.width = Math.round(width*dpr); canvas.height = Math.round(height*dpr);
+    canvas.style.width = width+'px'; canvas.style.height = height+'px';
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    points=[];
+    const gap = width < 650 ? 13 : 11;
+    for (let y=0;y<height;y+=gap) for(let x=0;x<width;x+=gap) {
+      const nx=x/width, ny=y/height;
+      const waveA=Math.sin(nx*7.4 + ny*3.1)*34;
+      const waveB=Math.sin(nx*4.2 - ny*5.2)*24;
+      const waveC=Math.cos(nx*9.3 + ny*2.1)*12;
+      const ridge=Math.max(0, 1-Math.abs(y-(height*.22+waveA+waveB))/105);
+      const ridge2=Math.max(0, 1-Math.abs(y-(height*.72-waveA*.8+waveC))/115);
+      points.push({x:x+(Math.sin(y*.025)*2),y:y+(Math.cos(x*.018)*2),a:.08+(ridge+ridge2)*.22,phase:(x+y)*.008});
     }
     draw(0);
   }
-
-  function draw(time) {
-    ctx.clearRect(0, 0, width, height);
-    for (const point of points) {
-      const distance = pointer.active
-        ? Math.hypot(pointer.x - point.x, pointer.y - point.y)
-        : 9999;
-      const target = Math.max(0, 1 - distance / 145);
-      point.glow += (target - point.glow) * (reduceMotion ? 0.12 : 0.075);
-      const pulse = reduceMotion ? 0 : (Math.sin(time * 0.00055 + point.phase) + 1) * 0.012;
-      const alpha = 0.10 + pulse + point.glow * 0.58;
-      const radius = 1.05 + point.glow * 1.15;
-
-      ctx.beginPath();
-      ctx.arc(point.x, point.y, radius, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(196, 165, 255, ${alpha})`;
-      ctx.fill();
-
-      if (point.glow > 0.12) {
-        ctx.beginPath();
-        ctx.arc(point.x, point.y, radius * 3.5, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(166, 125, 255, ${point.glow * 0.045})`;
-        ctx.fill();
-      }
+  function draw(t) {
+    ctx.clearRect(0,0,width,height);
+    for(const p of points) {
+      const pulse=reduceMotion?0:Math.sin(t*.00035+p.phase)*.018;
+      ctx.fillStyle=`rgba(42,126,218,${Math.max(.035,p.a+pulse)})`;
+      ctx.fillRect(p.x,p.y,1.15,1.15);
     }
-    if (!reduceMotion) frame = requestAnimationFrame(draw);
+    if(!reduceMotion) raf=requestAnimationFrame(draw);
   }
-
-  window.addEventListener('resize', resize, { passive: true });
-  window.addEventListener('pointermove', event => {
-    pointer.x = event.clientX;
-    pointer.y = event.clientY;
-    pointer.active = true;
-  }, { passive: true });
-  window.addEventListener('pointerleave', () => { pointer.active = false; }, { passive: true });
+  window.addEventListener('resize',resize,{passive:true});
   resize();
-  if (!reduceMotion) {
-    cancelAnimationFrame(frame);
-    frame = requestAnimationFrame(draw);
-  }
+  if(!reduceMotion){cancelAnimationFrame(raf);raf=requestAnimationFrame(draw);}
 })();
+
+// Interactive project tree folders.
+document.querySelectorAll('.file-group-title').forEach(button => {
+  button.addEventListener('click', () => {
+    const group = button.closest('.file-tree-group');
+    const open = group.classList.toggle('is-open');
+    button.setAttribute('aria-expanded', String(open));
+  });
+});
