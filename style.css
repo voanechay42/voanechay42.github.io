@@ -68,7 +68,7 @@ body {
     pointer-events: none;
 }
 
-/* ---------- Noise поверх всего ---------- */
+/* ---------- Noise ---------- */
 
 .noise-overlay {
     position: fixed;
@@ -102,6 +102,7 @@ body {
     flex-direction: column;
     align-items: center;
     text-align: center;
+    gap: 10px;                              /* сближение между блоками */
     transform: translateY(-12px);
     animation: appear 1.2s cubic-bezier(.2, .7, .2, 1) both;
 }
@@ -109,7 +110,7 @@ body {
 /* ---------- Title ---------- */
 
 .title-wrapper {
-    margin-bottom: 14px;
+    margin: 0;
 }
 
 .title {
@@ -123,9 +124,10 @@ body {
     font-weight: 400;
     letter-spacing: -0.02em;
     text-shadow:
-        0 0 18px rgba(255, 255, 255, 0.14),
-        0 0 42px rgba(255, 255, 255, 0.08),
-        0 0 90px rgba(255, 255, 255, 0.04);
+        0 0 14px rgba(255, 255, 255, 0.22),
+        0 0 34px rgba(255, 255, 255, 0.14),
+        0 0 70px rgba(255, 255, 255, 0.07),
+        0 0 140px rgba(255, 255, 255, 0.04);
 }
 
 .stars {
@@ -137,10 +139,10 @@ body {
     animation: starGlow 4s ease-in-out infinite;
 }
 
-/* ---------- Date (shiny) ---------- */
+/* ---------- Date: переливание (iridescent shimmer) ---------- */
 
 .date-wrapper {
-    margin-bottom: 14px;
+    margin: 0;
 }
 
 .date {
@@ -151,13 +153,15 @@ body {
 
     background: linear-gradient(
         100deg,
-        #7a7a7a 0%,
-        #7a7a7a 38%,
-        #ffffff 50%,
-        #7a7a7a 62%,
-        #7a7a7a 100%
+        #b58bff 0%,
+        #6ec7ff 16%,
+        #6effe0 32%,
+        #ffffff 46%,
+        #ffd36e 60%,
+        #ff8bd0 76%,
+        #b58bff 100%
     );
-    background-size: 300% 100%;
+    background-size: 260% 100%;
     background-position: 100% 50%;
     background-repeat: no-repeat;
 
@@ -167,10 +171,11 @@ body {
     color: transparent;
 
     filter:
-        drop-shadow(0 0 10px rgba(255, 255, 255, 0.30))
-        drop-shadow(0 0 26px rgba(255, 255, 255, 0.16));
+        drop-shadow(0 0 10px rgba(180, 140, 255, 0.42))
+        drop-shadow(0 0 26px rgba(110, 199, 255, 0.30))
+        drop-shadow(0 0 60px rgba(255, 139, 208, 0.20));
 
-    animation: dateShine 5.5s linear infinite;
+    animation: dateShine 6s linear infinite, dateHue 12s linear infinite;
 }
 
 /* ---------- Countdown ---------- */
@@ -180,35 +185,43 @@ body {
     align-items: baseline;
     justify-content: center;
     gap: clamp(15px, 2.2vw, 30px);
-    filter: drop-shadow(0 0 12px rgba(255, 255, 255, 0.10));
+    margin: 0;
+    filter:
+        drop-shadow(0 0 10px rgba(255, 255, 255, 0.16))
+        drop-shadow(0 0 26px rgba(255, 255, 255, 0.08));
 }
 
 .time-unit {
     display: flex;
     align-items: baseline;
     gap: 5px;
-    color: #bcbcbc;
+    color: #c4c4c4;
     font-size: clamp(16px, 2vw, 23px);
     font-weight: 400;
     font-variant-numeric: tabular-nums;
-    text-shadow: 0 0 14px rgba(255, 255, 255, 0.10);
+    text-shadow:
+        0 0 10px rgba(255, 255, 255, 0.20),
+        0 0 24px rgba(255, 255, 255, 0.10);
 }
 
 .time-value {
     min-width: 2ch;
-    color: #eaeaea;
+    color: #f0f0f0;
     font-size: 1.15em;
     font-weight: 400;
     letter-spacing: -0.02em;
     text-shadow:
-        0 0 12px rgba(255, 255, 255, 0.18),
-        0 0 26px rgba(255, 255, 255, 0.08);
+        0 0 12px rgba(255, 255, 255, 0.32),
+        0 0 28px rgba(255, 255, 255, 0.16),
+        0 0 52px rgba(255, 255, 255, 0.08);
 }
 
 .time-label {
-    color: #888;
+    color: #909090;
     font-size: 0.8em;
-    text-shadow: 0 0 10px rgba(255, 255, 255, 0.08);
+    text-shadow:
+        0 0 8px rgba(255, 255, 255, 0.18),
+        0 0 20px rgba(255, 255, 255, 0.08);
 }
 
 /* ---------- Animations ---------- */
@@ -229,21 +242,40 @@ body {
 @keyframes starGlow {
     0%, 100% {
         opacity: 0.9;
-        text-shadow: 0 0 12px rgba(255, 255, 255, 0.10);
+        text-shadow: 0 0 12px rgba(255, 255, 255, 0.14);
     }
     50% {
         opacity: 1;
-        text-shadow: 0 0 28px rgba(255, 255, 255, 0.24);
+        text-shadow: 0 0 30px rgba(255, 255, 255, 0.30);
     }
 }
 
 @keyframes dateShine {
-    0% {
-        background-position: 100% 50%;
-    }
-    100% {
-        background-position: -100% 50%;
-    }
+    0%   { background-position: 100% 50%; }
+    100% { background-position: -160% 50%; }
+}
+
+@keyframes dateHue {
+    0%   { filter:
+            drop-shadow(0 0 10px rgba(180, 140, 255, 0.42))
+            drop-shadow(0 0 26px rgba(110, 199, 255, 0.30))
+            drop-shadow(0 0 60px rgba(255, 139, 208, 0.20));
+           }
+    33%  { filter:
+            drop-shadow(0 0 10px rgba(110, 199, 255, 0.42))
+            drop-shadow(0 0 26px rgba(110, 255, 224, 0.30))
+            drop-shadow(0 0 60px rgba(180, 140, 255, 0.20));
+           }
+    66%  { filter:
+            drop-shadow(0 0 10px rgba(255, 211, 110, 0.42))
+            drop-shadow(0 0 26px rgba(255, 139, 208, 0.30))
+            drop-shadow(0 0 60px rgba(110, 199, 255, 0.20));
+           }
+    100% { filter:
+            drop-shadow(0 0 10px rgba(180, 140, 255, 0.42))
+            drop-shadow(0 0 26px rgba(110, 199, 255, 0.30))
+            drop-shadow(0 0 60px rgba(255, 139, 208, 0.20));
+           }
 }
 
 @keyframes noiseMove {
@@ -266,14 +298,6 @@ body {
         font-size: clamp(48px, 12vw, 72px);
     }
 
-    .title-wrapper {
-        margin-bottom: 10px;
-    }
-
-    .date-wrapper {
-        margin-bottom: 10px;
-    }
-
     .date {
         font-size: clamp(32px, 9vw, 48px);
     }
@@ -285,6 +309,10 @@ body {
     .time-unit {
         gap: 3px;
         font-size: 15px;
+    }
+
+    .announcement {
+        gap: 8px;
     }
 }
 
