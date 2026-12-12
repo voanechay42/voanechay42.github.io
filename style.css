@@ -97,47 +97,108 @@ body {
 }
 
 .announcement {
+    position: relative;
     width: 100%;
     display: flex;
     flex-direction: column;
     align-items: center;
     text-align: center;
-    gap: 10px;
+    gap: 16px;
     transform: translateY(-12px);
+    padding: 40px 44px;
 }
 
-/* ---------- Title ---------- */
+/* ---------- Corner brackets (декор) ---------- */
+
+.corner {
+    position: absolute;
+    width: 20px;
+    height: 20px;
+    border-color: rgba(255, 255, 255, 0.28);
+    border-style: solid;
+    border-width: 0;
+    pointer-events: none;
+    animation: cornerPulse 6s ease-in-out infinite;
+}
+
+.corner-tl {
+    top: 0;
+    left: 0;
+    border-top-width: 1px;
+    border-left-width: 1px;
+}
+
+.corner-tr {
+    top: 0;
+    right: 0;
+    border-top-width: 1px;
+    border-right-width: 1px;
+}
+
+.corner-bl {
+    bottom: 0;
+    left: 0;
+    border-bottom-width: 1px;
+    border-left-width: 1px;
+}
+
+.corner-br {
+    bottom: 0;
+    right: 0;
+    border-bottom-width: 1px;
+    border-right-width: 1px;
+}
+
+/* ---------- Title (увеличен) ---------- */
 
 .title-wrapper {
-    margin: 50px 0 0 0;
+    margin: 0;
 }
 
 .title {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 20px;
+    gap: 26px;
     color: #f8f8f8;
-    font-size: clamp(56px, 8vw, 112px);
-    line-height: 1;
+    font-size: clamp(76px, 11.5vw, 168px);
+    line-height: 0.95;
     font-weight: 400;
     letter-spacing: -0.02em;
     text-shadow:
-        0 0 14px rgba(255, 255, 255, 0.22),
-        0 0 34px rgba(255, 255, 255, 0.14),
-        0 0 70px rgba(255, 255, 255, 0.07),
-        0 0 140px rgba(255, 255, 255, 0.04);
+        0 0 16px rgba(255, 255, 255, 0.24),
+        0 0 40px rgba(255, 255, 255, 0.15),
+        0 0 90px rgba(255, 255, 255, 0.07),
+        0 0 170px rgba(255, 255, 255, 0.04);
 }
 
 .stars {
     display: inline-block;
-    font-size: 0.8em;
+    font-size: 0.72em;
     font-weight: 500;
     letter-spacing: -0.12em;
     transform: translateY(-0.035em);
+    color: #d6d6d6;
+    text-shadow:
+        0 0 14px rgba(255, 255, 255, 0.20),
+        0 0 40px rgba(255, 255, 255, 0.10);
 }
 
-/* ---------- Date (статичный бело-серый) ---------- */
+/* ---------- Divider (декор) ---------- */
+
+.divider {
+    width: clamp(140px, 26vw, 340px);
+    height: 1px;
+    background: linear-gradient(
+        90deg,
+        transparent 0%,
+        rgba(255, 255, 255, 0.28) 50%,
+        transparent 100%
+    );
+    margin: 6px 0;
+}
+
+/* ---------- Date ---------- */
 
 .date-wrapper {
     margin: 0;
@@ -145,14 +206,14 @@ body {
 
 .date {
     color: #dcdcdc;
-    font-size: clamp(34px, 5vw, 62px);
+    font-size: clamp(46px, 6.6vw, 88px);
     font-weight: 300;
     letter-spacing: -0.01em;
     font-variant-numeric: tabular-nums;
     text-shadow:
-        0 0 12px rgba(255, 255, 255, 0.28),
-        0 0 30px rgba(255, 255, 255, 0.16),
-        0 0 60px rgba(255, 255, 255, 0.08);
+        0 0 14px rgba(255, 255, 255, 0.30),
+        0 0 34px rgba(255, 255, 255, 0.17),
+        0 0 70px rgba(255, 255, 255, 0.08);
 }
 
 /* ---------- Countdown ---------- */
@@ -161,8 +222,8 @@ body {
     display: flex;
     align-items: baseline;
     justify-content: center;
-    gap: clamp(15px, 2.2vw, 30px);
-    margin: 0;
+    gap: clamp(18px, 2.6vw, 38px);
+    margin: 6px 0 0 0;
     filter:
         drop-shadow(0 0 10px rgba(255, 255, 255, 0.16))
         drop-shadow(0 0 26px rgba(255, 255, 255, 0.08));
@@ -171,9 +232,9 @@ body {
 .time-unit {
     display: flex;
     align-items: baseline;
-    gap: 5px;
+    gap: 6px;
     color: #c4c4c4;
-    font-size: clamp(16px, 2vw, 23px);
+    font-size: clamp(19px, 2.4vw, 28px);
     font-weight: 400;
     font-variant-numeric: tabular-nums;
     text-shadow:
@@ -203,6 +264,15 @@ body {
 
 /* ---------- Animations ---------- */
 
+@keyframes cornerPulse {
+    0%, 100% {
+        opacity: 0.55;
+    }
+    50% {
+        opacity: 1;
+    }
+}
+
 @keyframes noiseMove {
     0%   { transform: translate(0, 0); }
     25%  { transform: translate(2%, -1%); }
@@ -218,30 +288,32 @@ body {
         padding: 18px;
     }
 
-    .title {
+    .announcement {
+        padding: 28px 22px;
         gap: 12px;
-        font-size: clamp(48px, 12vw, 72px);
     }
 
-    .title-wrapper {
-        margin-top: 30px;
+    .title {
+        gap: 14px;
+        font-size: clamp(58px, 16vw, 92px);
     }
 
     .date {
-        font-size: clamp(32px, 9vw, 48px);
+        font-size: clamp(38px, 11vw, 56px);
     }
 
     .countdown {
-        gap: 13px;
+        gap: 14px;
     }
 
     .time-unit {
         gap: 3px;
-        font-size: 15px;
+        font-size: 17px;
     }
 
-    .announcement {
-        gap: 8px;
+    .corner {
+        width: 14px;
+        height: 14px;
     }
 }
 
