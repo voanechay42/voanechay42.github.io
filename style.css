@@ -1,6 +1,12 @@
+@font-face {
+    font-family: "NoBan";
+    src: url("assets/NoBan.ttf") format("truetype");
+    font-style: normal;
+    font-display: swap;
+}
 
 :root {
-    --background: #080808;
+    --background: #000000;
     --foreground: #f5f5f5;
     --muted: #858585;
 }
@@ -21,49 +27,43 @@ body {
 body {
     background: var(--background);
     color: var(--foreground);
-    font-family: "Inter", sans-serif;
+    font-family: "NoBan", "Inter", sans-serif;
     -webkit-font-smoothing: antialiased;
 }
 
-/* Background */
+/* Background — просто чёрный + мягкий блюр */
 
 .background {
     position: fixed;
     inset: 0;
     z-index: 0;
     overflow: hidden;
-    background:
-        radial-gradient(ellipse at 75% 75%, rgba(35, 35, 35, 0.13), transparent 55%),
-        radial-gradient(ellipse at 20% 30%, rgba(50, 50, 50, 0.09), transparent 50%),
-        #080808;
+    background: #000000;
 }
 
-#backgroundCanvas {
+.background-glow {
     position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    opacity: 0.5;
-}
-
-.background-noise {
-    position: absolute;
-    inset: -50%;
-    pointer-events: none;
-    opacity: 0.075;
-    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.5'/%3E%3C/svg%3E");
-    animation: noiseMove 0.25s steps(2) infinite;
-}
-
-.background-vignette {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
+    inset: -20%;
     background: radial-gradient(
-        ellipse at center,
-        transparent 25%,
-        rgba(0, 0, 0, 0.38) 100%
+        ellipse at 50% 45%,
+        rgba(255, 255, 255, 0.055),
+        transparent 62%
     );
+    filter: blur(90px);
+}
+
+/* Шум поверх ВСЕГО */
+
+.noise-overlay {
+    position: fixed;
+    inset: -50%;
+    z-index: 9999;
+    pointer-events: none;
+    opacity: 0.13;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-size: 200px 200px;
+    background-repeat: repeat;
+    animation: noiseMove 0.2s steps(3) infinite;
 }
 
 /* Main layout */
@@ -105,7 +105,7 @@ body {
     font-size: clamp(56px, 8vw, 112px);
     line-height: 1;
     font-weight: 400;
-    letter-spacing: -0.085em;
+    letter-spacing: -0.02em;
     text-shadow:
         0 0 20px rgba(255, 255, 255, 0.10),
         0 0 55px rgba(255, 255, 255, 0.045);
@@ -130,7 +130,7 @@ body {
     color: #777;
     font-size: clamp(34px, 5vw, 62px);
     font-weight: 300;
-    letter-spacing: -0.055em;
+    letter-spacing: -0.01em;
     font-variant-numeric: tabular-nums;
     text-shadow: 0 0 24px rgba(255, 255, 255, 0.08);
 }
@@ -159,7 +159,7 @@ body {
     color: #e5e5e5;
     font-size: 1.15em;
     font-weight: 400;
-    letter-spacing: -0.04em;
+    letter-spacing: -0.02em;
 }
 
 .time-label {
@@ -167,30 +167,21 @@ body {
     font-size: 0.8em;
 }
 
-/* Soon */
+/* Soon — строго по центру, в самом низу */
 
 .soon {
     position: fixed;
-    bottom: 28px;
+    bottom: 24px;
     left: 50%;
     transform: translateX(-50%);
     display: flex;
     align-items: center;
-    gap: 9px;
+    justify-content: center;
     color: #777;
     font-size: 12px;
     font-weight: 500;
     letter-spacing: 0.015em;
-    animation: appear 1.8s ease both;
-}
-
-.soon-dot {
-    width: 5px;
-    height: 5px;
-    border-radius: 50%;
-    background: #858585;
-    box-shadow: 0 0 9px rgba(255, 255, 255, 0.35);
-    animation: dotPulse 2.5s ease-in-out infinite;
+    animation: fadeIn 1.8s ease both;
 }
 
 /* Animations */
@@ -208,6 +199,11 @@ body {
     }
 }
 
+@keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
 @keyframes starGlow {
     0%, 100% {
         opacity: 0.9;
@@ -219,22 +215,11 @@ body {
     }
 }
 
-@keyframes dotPulse {
-    0%, 100% {
-        opacity: 0.45;
-        transform: scale(0.85);
-    }
-    50% {
-        opacity: 1;
-        transform: scale(1.15);
-    }
-}
-
 @keyframes noiseMove {
-    0% { transform: translate(0, 0); }
-    25% { transform: translate(2%, -1%); }
-    50% { transform: translate(-1%, 2%); }
-    75% { transform: translate(1%, 1%); }
+    0%   { transform: translate(0, 0); }
+    25%  { transform: translate(2%, -1%); }
+    50%  { transform: translate(-1%, 2%); }
+    75%  { transform: translate(1%, 1%); }
     100% { transform: translate(-2%, -1%); }
 }
 
@@ -264,7 +249,7 @@ body {
     }
 
     .soon {
-        bottom: 22px;
+        bottom: 20px;
     }
 }
 
