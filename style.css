@@ -102,15 +102,15 @@ body {
     flex-direction: column;
     align-items: center;
     text-align: center;
-    gap: 10px;                              /* сближение между блоками */
+    gap: 10px;
     transform: translateY(-12px);
     animation: appear 1.2s cubic-bezier(.2, .7, .2, 1) both;
 }
 
-/* ---------- Title ---------- */
+/* ---------- Title (опущен ниже) ---------- */
 
 .title-wrapper {
-    margin: 0;
+    margin: 50px 0 0 0;      /* ← сдвигает "NoBan ****" вниз */
 }
 
 .title {
@@ -139,7 +139,7 @@ body {
     animation: starGlow 4s ease-in-out infinite;
 }
 
-/* ---------- Date: переливание (iridescent shimmer) ---------- */
+/* ---------- Date: переливание белым / серым ---------- */
 
 .date-wrapper {
     margin: 0;
@@ -153,15 +153,13 @@ body {
 
     background: linear-gradient(
         100deg,
-        #b58bff 0%,
-        #6ec7ff 16%,
-        #6effe0 32%,
-        #ffffff 46%,
-        #ffd36e 60%,
-        #ff8bd0 76%,
-        #b58bff 100%
+        #7a7a7a 0%,
+        #d0d0d0 25%,
+        #ffffff 50%,
+        #d0d0d0 75%,
+        #7a7a7a 100%
     );
-    background-size: 260% 100%;
+    background-size: 250% 100%;
     background-position: 100% 50%;
     background-repeat: no-repeat;
 
@@ -171,11 +169,11 @@ body {
     color: transparent;
 
     filter:
-        drop-shadow(0 0 10px rgba(180, 140, 255, 0.42))
-        drop-shadow(0 0 26px rgba(110, 199, 255, 0.30))
-        drop-shadow(0 0 60px rgba(255, 139, 208, 0.20));
+        drop-shadow(0 0 10px rgba(255, 255, 255, 0.45))
+        drop-shadow(0 0 26px rgba(255, 255, 255, 0.24))
+        drop-shadow(0 0 60px rgba(255, 255, 255, 0.12));
 
-    animation: dateShine 6s linear infinite, dateHue 12s linear infinite;
+    animation: dateShine 5.5s linear infinite;
 }
 
 /* ---------- Countdown ---------- */
@@ -252,30 +250,7 @@ body {
 
 @keyframes dateShine {
     0%   { background-position: 100% 50%; }
-    100% { background-position: -160% 50%; }
-}
-
-@keyframes dateHue {
-    0%   { filter:
-            drop-shadow(0 0 10px rgba(180, 140, 255, 0.42))
-            drop-shadow(0 0 26px rgba(110, 199, 255, 0.30))
-            drop-shadow(0 0 60px rgba(255, 139, 208, 0.20));
-           }
-    33%  { filter:
-            drop-shadow(0 0 10px rgba(110, 199, 255, 0.42))
-            drop-shadow(0 0 26px rgba(110, 255, 224, 0.30))
-            drop-shadow(0 0 60px rgba(180, 140, 255, 0.20));
-           }
-    66%  { filter:
-            drop-shadow(0 0 10px rgba(255, 211, 110, 0.42))
-            drop-shadow(0 0 26px rgba(255, 139, 208, 0.30))
-            drop-shadow(0 0 60px rgba(110, 199, 255, 0.20));
-           }
-    100% { filter:
-            drop-shadow(0 0 10px rgba(180, 140, 255, 0.42))
-            drop-shadow(0 0 26px rgba(110, 199, 255, 0.30))
-            drop-shadow(0 0 60px rgba(255, 139, 208, 0.20));
-           }
+    100% { background-position: -150% 50%; }
 }
 
 @keyframes noiseMove {
@@ -296,6 +271,10 @@ body {
     .title {
         gap: 12px;
         font-size: clamp(48px, 12vw, 72px);
+    }
+
+    .title-wrapper {
+        margin-top: 30px;
     }
 
     .date {
