@@ -1,10 +1,9 @@
-
 <!DOCTYPE html>
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#080808">
+    <meta name="theme-color" content="#000000">
     <meta name="description" content="NoBan — скоро.">
     <title>NoBan — Скоро</title>
 
@@ -17,9 +16,7 @@
 <body>
 
     <div class="background">
-        <canvas id="backgroundCanvas"></canvas>
-        <div class="background-noise"></div>
-        <div class="background-vignette"></div>
+        <div class="background-glow"></div>
     </div>
 
     <main class="main">
@@ -59,12 +56,13 @@
             </div>
 
             <div class="soon">
-                <span class="soon-dot"></span>
                 <span>Скоро...</span>
             </div>
 
         </section>
     </main>
+
+    <div class="noise-overlay"></div>
 
     <script src="script.js"></script>
 </body>
