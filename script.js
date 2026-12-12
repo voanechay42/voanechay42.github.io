@@ -59,7 +59,7 @@ window.addEventListener("touchend", () => {
     mouse.active = false;
 });
 
-/* ---------- Background dots (subtle chaotic pulses) ---------- */
+/* ---------- Background dots: хаотичные волны ---------- */
 
 const dotsCanvas = document.getElementById("dotsCanvas");
 const dotsCtx = dotsCanvas.getContext("2d");
@@ -82,7 +82,7 @@ function initDots() {
 
     dots = [];
 
-    const spacing = 40;
+    const spacing = 34;
     const cols = Math.ceil(dotsW / spacing) + 1;
     const rows = Math.ceil(dotsH / spacing) + 1;
 
@@ -92,10 +92,11 @@ function initDots() {
                 x: x * spacing,
                 y: y * spacing,
                 phase: Math.random() * Math.PI * 2,
-                speed: 0.4 + Math.random() * 1.3,
-                base: 0.02 + Math.random() * 0.035,
-                amp: 0.06 + Math.random() * 0.14,
-                size: 0.6 + Math.random() * 0.8
+                speed: 0.5 + Math.random() * 1.8,
+                base: 0.03 + Math.random() * 0.05,
+                amp: 0.14 + Math.random() * 0.26,
+                size: 0.7 + Math.random() * 1.0,
+                waveOffset: Math.random() * Math.PI * 2
             });
         }
     }
@@ -106,13 +107,26 @@ function drawDots(dtSec) {
     dotsCtx.clearRect(0, 0, dotsW, dotsH);
 
     for (const d of dots) {
+        /* две волны: «хаотичная» по фазе + пространственная по диагонали */
         const pulse = (Math.sin(d.phase + dotsTime * d.speed) + 1) * 0.5;
-        const alpha = d.base + pulse * d.amp;
+        const spatial =
+            (Math.sin(d.x * 0.012 + d.y * 0.009 + dotsTime * 1.1 + d.waveOffset) + 1) * 0.5;
+
+        const combined = pulse * 0.55 + spatial * 0.45;
+        const alpha = d.base + combined * d.amp;
 
         dotsCtx.beginPath();
         dotsCtx.arc(d.x, d.y, d.size, 0, Math.PI * 2);
-        dotsCtx.fillStyle = `rgba(220, 220, 220, ${alpha})`;
+        dotsCtx.fillStyle = `rgba(235, 235, 235, ${alpha})`;
         dotsCtx.fill();
+
+        /* мягкое свечение у самых ярких точек */
+        if (alpha > 0.14) {
+            dotsCtx.beginPath();
+            dotsCtx.arc(d.x, d.y, d.size * 3.2, 0, Math.PI * 2);
+            dotsCtx.fillStyle = `rgba(220, 220, 220, ${alpha * 0.18})`;
+            dotsCtx.fill();
+        }
     }
 }
 
@@ -124,7 +138,6 @@ const snowCtx = snowCanvas.getContext("2d");
 let snowflakes = [];
 let snowW = 0;
 let snowH = 0;
-let snowTime = 0;
 
 const PUSH_RADIUS = 150;
 const PUSH_FORCE = 1800;
@@ -165,11 +178,9 @@ function createSnowflake(anywhere) {
 }
 
 function updateSnow(dtSec) {
-    snowTime += dtSec;
     snowCtx.clearRect(0, 0, snowW, snowH);
 
     for (const f of snowflakes) {
-        /* mouse repulsion */
         if (mouse.active) {
             const dx = f.x - mouse.x;
             const dy = f.y - mouse.y;
@@ -183,22 +194,17 @@ function updateSnow(dtSec) {
             }
         }
 
-        /* friction */
         f.vx *= Math.pow(0.88, dtSec * 60);
 
-        /* restore gentle fall speed */
         const baseFall = 20 + f.r * 18;
         f.vy += (baseFall - f.vy) * Math.min(1, dtSec * 3);
 
-        /* sway */
         f.sway += dtSec * f.swaySpeed;
         const swayX = Math.cos(f.sway) * f.swayAmp;
 
-        /* integrate */
         f.x += (f.vx + swayX) * dtSec;
         f.y += f.vy * dtSec;
 
-        /* wrap */
         if (f.y > snowH + 10) {
             f.y = -10;
             f.x = Math.random() * snowW;
@@ -208,7 +214,6 @@ function updateSnow(dtSec) {
         if (f.x < -20) f.x = snowW + 20;
         if (f.x > snowW + 20) f.x = -20;
 
-        /* draw */
         snowCtx.beginPath();
         snowCtx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
         snowCtx.fillStyle = `rgba(255, 255, 255, ${f.alpha})`;
@@ -258,11 +263,8 @@ window.addEventListener("resize", () => {
 /* ---------- Visibility ---------- */
 
 document.addEventListener("visibilitychange", () => {
-    if (document.hidden) {
-        stopLoop();
-    } else {
-        startLoop();
-    }
+    if (document.hidden) stopLoop();
+    else startLoop();
 });
 
 /* ---------- Init ---------- */
