@@ -1,20 +1,67 @@
-/* ---------- Countdown ---------- */
+/* ---------- Countdown (flip digits) ---------- */
 
 const targetDate = new Date("2026-12-25T21:00:00Z").getTime();
 
-const elements = {
+const counters = {
     days: document.getElementById("days"),
     hours: document.getElementById("hours"),
     minutes: document.getElementById("minutes"),
-    seconds: document.getElementById("seconds"),
-    countdown: document.getElementById("countdown")
+    seconds: document.getElementById("seconds")
 };
+
+const countdown = document.getElementById("countdown");
+
+function setValue(el, newValue) {
+    const chars = String(newValue).split("");
+
+    // Add missing slots
+    while (el.children.length < chars.length) {
+        const i = el.children.length;
+        const slot = document.createElement("span");
+        slot.className = "digit-slot";
+        const digit = document.createElement("span");
+        digit.className = "digit";
+        digit.textContent = chars[i];
+        slot.appendChild(digit);
+        el.appendChild(slot);
+    }
+
+    // Remove extra slots
+    while (el.children.length > chars.length) {
+        el.lastElementChild.remove();
+    }
+
+    // Diff each slot, flip if changed
+    const slots = Array.from(el.children);
+    for (let i = 0; i < chars.length; i++) {
+        const slot = slots[i];
+        const current = slot.querySelector(".digit");
+        if (!current) continue;
+        if (current.textContent !== chars[i]) {
+            flipSlot(slot, chars[i]);
+        }
+    }
+}
+
+function flipSlot(slot, newChar) {
+    const oldDigit = slot.querySelector(".digit");
+    if (oldDigit) {
+        oldDigit.classList.add("digit-out");
+        setTimeout(() => {
+            if (oldDigit.parentNode === slot) oldDigit.remove();
+        }, 360);
+    }
+    const newDigit = document.createElement("span");
+    newDigit.className = "digit digit-in";
+    newDigit.textContent = newChar;
+    slot.appendChild(newDigit);
+}
 
 function updateCountdown() {
     const difference = targetDate - Date.now();
 
     if (difference <= 0) {
-        elements.countdown.innerHTML = '<span class="time-value">Событие началось</span>';
+        countdown.innerHTML = '<span class="time-value">Событие началось</span>';
         return;
     }
 
@@ -23,16 +70,16 @@ function updateCountdown() {
     const minutes = Math.floor((difference / (1000 * 60)) % 60);
     const seconds = Math.floor((difference / 1000) % 60);
 
-    elements.days.textContent = String(days).padStart(2, "0");
-    elements.hours.textContent = String(hours).padStart(2, "0");
-    elements.minutes.textContent = String(minutes).padStart(2, "0");
-    elements.seconds.textContent = String(seconds).padStart(2, "0");
+    setValue(counters.days, String(days).padStart(2, "0"));
+    setValue(counters.hours, String(hours).padStart(2, "0"));
+    setValue(counters.minutes, String(minutes).padStart(2, "0"));
+    setValue(counters.seconds, String(seconds).padStart(2, "0"));
 }
 
 updateCountdown();
 setInterval(updateCountdown, 1000);
 
-/* ---------- Mouse tracking ---------- */
+/* ---------- Mouse tracking (для снежинок) ---------- */
 
 const mouse = { x: -9999, y: -9999, active: false };
 
@@ -59,7 +106,55 @@ window.addEventListener("touchend", () => {
     mouse.active = false;
 });
 
-/* ---------- Background dots: хаотичные волны ---------- */
+/* ---------- Stars: random letter flicker ---------- */
+
+const starEls = Array.from(document.querySelectorAll(".star"));
+const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+function randomLetter(exclude) {
+    let letter;
+    do {
+        letter = LETTERS[Math.floor(Math.random() * LETTERS.length)];
+    } while (letter === exclude);
+    return letter;
+}
+
+function runStarCycle(el) {
+    const seq = [];
+    let prev = null;
+    for (let i = 0; i < 3; i++) {
+        const l = randomLetter(prev);
+        seq.push(l);
+        prev = l;
+    }
+
+    el.classList.add("is-letter");
+
+    let i = 0;
+    function step() {
+        if (i < seq.length) {
+            el.textContent = seq[i];
+            i++;
+            setTimeout(step, 160);
+        } else {
+            el.textContent = "*";
+            el.classList.remove("is-letter");
+            scheduleStar(el);
+        }
+    }
+    step();
+}
+
+function scheduleStar(el) {
+    const delay = 1500 + Math.random() * 5000;
+    setTimeout(() => runStarCycle(el), delay);
+}
+
+starEls.forEach((el) => {
+    setTimeout(() => scheduleStar(el), Math.random() * 3000);
+});
+
+/* ---------- Background dots ---------- */
 
 const dotsCanvas = document.getElementById("dotsCanvas");
 const dotsCtx = dotsCanvas.getContext("2d");
@@ -107,7 +202,6 @@ function drawDots(dtSec) {
     dotsCtx.clearRect(0, 0, dotsW, dotsH);
 
     for (const d of dots) {
-        /* две волны: «хаотичная» по фазе + пространственная по диагонали */
         const pulse = (Math.sin(d.phase + dotsTime * d.speed) + 1) * 0.5;
         const spatial =
             (Math.sin(d.x * 0.012 + d.y * 0.009 + dotsTime * 1.1 + d.waveOffset) + 1) * 0.5;
@@ -120,7 +214,6 @@ function drawDots(dtSec) {
         dotsCtx.fillStyle = `rgba(235, 235, 235, ${alpha})`;
         dotsCtx.fill();
 
-        /* мягкое свечение у самых ярких точек */
         if (alpha > 0.14) {
             dotsCtx.beginPath();
             dotsCtx.arc(d.x, d.y, d.size * 3.2, 0, Math.PI * 2);
@@ -130,7 +223,7 @@ function drawDots(dtSec) {
     }
 }
 
-/* ---------- Snowflakes with mouse repulsion ---------- */
+/* ---------- Snowflakes ---------- */
 
 const snowCanvas = document.getElementById("snowCanvas");
 const snowCtx = snowCanvas.getContext("2d");
