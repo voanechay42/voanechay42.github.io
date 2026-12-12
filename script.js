@@ -1,219 +1,117 @@
-const OWNER = "voanechay42";
-const REPO = "NoBan";
-const API = `https://api.github.com/repos/${OWNER}/${REPO}`;
-const REPO_URL = `https://github.com/${OWNER}/${REPO}`;
-const VERSION_URL = "https://raw.githubusercontent.com/voanechay42/NoBan/refs/heads/main/service/version.txt";
-const $ = (id) => document.getElementById(id);
-let releases = [];
 
-function escapeHTML(value = "") { return String(value).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
-function formatNumber(value) { return new Intl.NumberFormat("ru-RU").format(value || 0); }
-function formatDate(value) { if (!value) return "Дата не указана"; return new Intl.DateTimeFormat("ru-RU", {day:"numeric",month:"long",year:"numeric"}).format(new Date(value)); }
-function safeURL(url) { try { const u = new URL(url); return ["https:","http:"].includes(u.protocol) ? u.href : "#"; } catch { return "#"; } }
-function parseInlineMarkdown(value = "") {
-  // Escape source text first; placeholders keep formatting inside code spans literal.
-  let text = escapeHTML(value);
-  const code = [];
-  text = text.replace(/`([^`]+)`/g, (_, content) => {
-    const key = `@@CODE${code.length}@@`;
-    code.push(`<code>${content}</code>`);
-    return key;
-  });
-  text = text.replace(/\*\*([\s\S]+?)\*\*/g, '<strong>$1</strong>');
-  text = text.replace(/(^|[^\w])_([^_\n]+)_(?![\w])/g, '$1<em>$2</em>');
-  text = text.replace(/\*([^*\n]+)\*/g, '<em>$1</em>');
-  text = text.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
-  text = text.replace(/@@CODE(\d+)@@/g, (_, index) => code[Number(index)] || '');
-  return text;
-}
-function parseReleaseBody(markdown = "") {
-  const lines = String(markdown).replace(/\r/g, "").split("\n");
-  const blocks = [];
-  let paragraph = [], list = [];
-  const flushParagraph = () => {
-    if (paragraph.length) { blocks.push(`<p>${paragraph.map(parseInlineMarkdown).join('<br>')}</p>`); paragraph = []; }
-  };
-  const flushList = () => {
-    if (list.length) { blocks.push(`<ul>${list.map(item => `<li>${parseInlineMarkdown(item)}</li>`).join('')}</ul>`); list = []; }
-  };
-  for (const line of lines) {
-    const trimmed = line.trim();
-    if (!trimmed) { flushParagraph(); flushList(); continue; }
-    const heading = trimmed.match(/^#{1,3}\s+(.+)$/);
-    const item = trimmed.match(/^[-*+]\s+(.+)$/);
-    if (heading) { flushParagraph(); flushList(); blocks.push(`<h4>${parseInlineMarkdown(heading[1])}</h4>`); }
-    else if (item) { flushParagraph(); list.push(item[1]); }
-    else { flushList(); paragraph.push(trimmed); }
-  }
-  flushParagraph(); flushList();
-  return blocks.join('');
-}
-function renderReleaseNotes(body) {
-  if (!body || !body.trim()) return '<p class="release-empty-note">В этом релизе нет отдельного описания изменений.</p>';
-  return `<div class="release-notes">${parseReleaseBody(body)}</div>`;
-}
-function releaseAssets(r) { return Array.isArray(r.assets) ? r.assets : []; }
-function releaseDownloads(r) { return releaseAssets(r).reduce((n,a) => n + (a.download_count || 0), 0); }
-function releaseLabel(r) { return r.name || r.tag_name || "Без названия"; }
-function renderVersionRows() {
-  const archive = $("fullVersionList");
-  if (!releases.length) {
-    archive.innerHTML = '<div class="empty-state"><span>✧</span><b>Релизы пока не опубликованы</b><p>Когда в GitHub появится релиз с файлами, он отобразится здесь.</p></div>';
-    return;
-  }
-  archive.innerHTML = releases.map((r,i) => {
-    const latest = i === 0 && !r.prerelease;
-    const files = releaseAssets(r).length ? releaseAssets(r).map(a => `<a class="asset-link" href="${safeURL(a.browser_download_url)}" target="_blank" rel="noopener noreferrer"><span class="asset-download-icon">↓</span><b>Скачать</b><small>${formatNumber(a.download_count)} скачиваний</small></a>`).join("") : '<div class="no-assets">Файлы к этому релизу не прикреплены.</div>';
-    return `<article class="release-card ${latest ? "release-latest" : ""}"><div class="release-top"><div><div class="release-version-line"><h3>${escapeHTML(releaseLabel(r))}</h3>${latest ? '<span class="latest-badge">ПОСЛЕДНЯЯ</span>' : r.prerelease ? '<span class="latest-badge">PRE-RELEASE</span>' : ''}</div><p>${formatDate(r.published_at)} · ${formatNumber(releaseDownloads(r))} скачиваний</p></div><a class="release-open" href="${safeURL(r.html_url)}" target="_blank" rel="noopener noreferrer">GitHub ↗</a></div><div class="release-assets">${files}</div></article>`;
-  }).join("");
-}
-function renderChangelog() {
-  const target = $("changelogList");
-  if (!releases.length) { target.innerHTML = '<div class="empty-state"><span>✧</span><b>История изменений пока пуста</b><p>Заметки появятся здесь после публикации GitHub Releases.</p></div>'; return; }
-  target.innerHTML = releases.map((r,i) => `<article class="timeline-item"><div class="timeline-marker ${i===0?"current":""}"></div><div class="timeline-content"><div class="timeline-meta"><span>${formatDate(r.published_at)}</span>${i===0?'<b>ПОСЛЕДНИЙ РЕЛИЗ</b>':''}</div><h3>${escapeHTML(releaseLabel(r))}</h3>${renderReleaseNotes(r.body)}<a class="changelog-source" href="${safeURL(r.html_url)}" target="_blank" rel="noopener noreferrer">Открыть релиз на GitHub ↗</a></div></article>`).join("");
-}
-async function loadVersion() {
-  const targets = [$("siteVersion"),$("latestVersion")].filter(Boolean);
-  const setVersion = v => { targets.forEach(el => el.textContent = `v${v}`); document.title = `NoBan v${v} — voanechay`; };
-  try {
-    let response = await fetch(`${VERSION_URL}?t=${Date.now()}`, {cache:"no-store"});
-    if (!response.ok) throw new Error(`raw version HTTP ${response.status}`);
-    let version = (await response.text()).replace(/^\uFEFF/,"").trim().replace(/^v/i,"").trim();
-    if (!version || version.length > 40 || /[\r\n<>]/.test(version)) throw new Error("Invalid version string");
-    setVersion(version);
-  } catch (rawError) {
-    // Fallback to GitHub Contents API in case raw.githubusercontent.com is unavailable.
-    try {
-      const r = await fetch(`${API}/contents/service/version.txt?ref=main`, {headers:{Accept:"application/vnd.github+json"},cache:"no-store"});
-      if (!r.ok) throw new Error(`contents API HTTP ${r.status}`);
-      const data = await r.json();
-      const version = atob((data.content || "").replace(/\s/g,"")).trim().replace(/^v/i,"");
-      if (!version || /[\r\n<>]/.test(version)) throw new Error("Invalid version string");
-      setVersion(version);
-    } catch (apiError) {
-      console.warn("NoBan version could not be loaded:", rawError, apiError);
-      // Keep the known current version as a visible fallback instead of blanking the label.
-      setVersion("8.0");
+const targetDate = new Date("2026-12-25T21:00:00Z").getTime();
+
+const elements = {
+    days: document.getElementById("days"),
+    hours: document.getElementById("hours"),
+    minutes: document.getElementById("minutes"),
+    seconds: document.getElementById("seconds"),
+    countdown: document.getElementById("countdown")
+};
+
+function updateCountdown() {
+    const difference = targetDate - Date.now();
+
+    if (difference <= 0) {
+        elements.days.textContent = "00";
+        elements.hours.textContent = "00";
+        elements.minutes.textContent = "00";
+        elements.seconds.textContent = "00";
+        elements.countdown.innerHTML = '<span class="time-value">Событие началось</span>';
+        return;
     }
-  }
-}
-async function loadGitHubData() {
-  try {
-    const [repoRes, releasesRes] = await Promise.all([
-      fetch(API,{headers:{Accept:"application/vnd.github+json"},cache:"no-store"}),
-      fetch(`${API}/releases?per_page=100`,{headers:{Accept:"application/vnd.github+json"},cache:"no-store"})
-    ]);
-    if (!repoRes.ok) throw new Error(`GitHub API ${repoRes.status}`);
-    const repo = await repoRes.json(); $("starCount").textContent = formatNumber(repo.stargazers_count);
-    if (!releasesRes.ok) throw new Error(`Releases API ${releasesRes.status}`);
-    releases = await releasesRes.json();
-    $("downloadCount").textContent = formatNumber(releases.reduce((n,r)=>n+releaseDownloads(r),0));
-    renderVersionRows(); renderChangelog();
-  } catch (error) {
-    console.warn("GitHub data unavailable:",error);
-    $("starCount").textContent = "—"; $("downloadCount").textContent = "—";
-    const empty = '<div class="empty-state"><b>Не удалось загрузить данные GitHub</b><p>Проверь подключение или открой репозиторий напрямую.</p></div>';
-    $("fullVersionList").innerHTML = empty; $("changelogList").innerHTML = empty;
-  }
-}
-function moveIndicator() { /* Text-only centered navigation has no sliding indicator. */ }
-function activateTab(name) {
-  document.querySelectorAll(".nav-item").forEach(b => b.classList.toggle("active",b.dataset.tab===name));
-  document.querySelectorAll(".tab-panel").forEach(panel => {
-    const active = panel.id === `${name}Panel`;
-    panel.hidden = !active; panel.classList.toggle("active",active);
-    if (active) { panel.classList.remove("active"); void panel.offsetWidth; panel.classList.add("active"); }
-  });
-  const heroActions = document.querySelector(".hero-actions");
-  if (heroActions) heroActions.hidden = name !== "description";
-  const sidebar = document.querySelector(".sidebar");
-  const layout = document.querySelector(".content-layout");
-  if (sidebar) sidebar.hidden = name !== "description";
-  if (layout) layout.classList.toggle("author-hidden", name !== "description");
-  requestAnimationFrame(moveIndicator);
-}
-document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>activateTab(b.dataset.tab)));
-window.addEventListener("resize",moveIndicator);
-window.addEventListener("load",moveIndicator);
 
-// The main download action opens the Versions tab; downloads themselves live there.
-const issueTypePicker = $("issueTypePicker");
-const issueTypeButton = $("issueTypeButton");
-const issueTypeOptions = $("issueTypeOptions");
-function closeIssueTypePicker() {
-  issueTypeOptions.hidden = true;
-  issueTypeButton.setAttribute("aria-expanded", "false");
-  issueTypePicker.classList.remove("is-open");
-}
-issueTypeButton.addEventListener("click", () => {
-  const open = issueTypeOptions.hidden;
-  issueTypeOptions.hidden = !open;
-  issueTypeButton.setAttribute("aria-expanded", String(open));
-  issueTypePicker.classList.toggle("is-open", open);
-});
-issueTypeOptions.querySelectorAll(".issue-type-option").forEach(option => option.addEventListener("click", () => {
-  $("issueType").value = option.dataset.value;
-  $("issueTypeLabel").textContent = option.textContent;
-  issueTypeOptions.querySelectorAll(".issue-type-option").forEach(item => item.classList.toggle("selected", item === option));
-  closeIssueTypePicker();
-}));
-document.addEventListener("click", event => { if (!issueTypePicker.contains(event.target)) closeIssueTypePicker(); });
-document.addEventListener("keydown", event => { if (event.key === "Escape") closeIssueTypePicker(); });
-$("supportForm").addEventListener("submit",e=>{
-  e.preventDefault(); const title=$("issueTitle").value.trim(), type=$("issueType").value, body=$("issueBody").value.trim(); if(!title||!body)return;
-  const issueTitle=`[${type}] ${title}`, issueBody=`${body}\n\n---\nОтправлено через сайт NoBan.`;
-  const url=`${REPO_URL}/issues/new?title=${encodeURIComponent(issueTitle)}&body=${encodeURIComponent(issueBody)}`;
-  window.open(url,"_blank","noopener,noreferrer");
-});
-$("year").textContent=new Date().getFullYear();
-loadVersion(); loadGitHubData();
+    const days = Math.floor(difference / (1000 * 60 * 60 * 24));
+    const hours = Math.floor((difference / (1000 * 60 * 60)) % 24);
+    const minutes = Math.floor((difference / (1000 * 60)) % 60);
+    const seconds = Math.floor((difference / 1000) % 60);
 
-// Static-feeling topographic wave field: no pointer tracking or bright particle glow.
-(() => {
-  const canvas = document.getElementById('particleCanvas');
-  if (!canvas) return;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
-  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let width = 0, height = 0, dpr = 1, points = [], raf = 0;
-  function resize() {
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
-    width = window.innerWidth; height = Math.max(document.documentElement.scrollHeight, window.innerHeight);
-    canvas.width = Math.round(width*dpr); canvas.height = Math.round(height*dpr);
-    canvas.style.width = width+'px'; canvas.style.height = height+'px';
-    ctx.setTransform(dpr,0,0,dpr,0,0);
-    points=[];
-    const gap = width < 650 ? 13 : 11;
-    for (let y=0;y<height;y+=gap) for(let x=0;x<width;x+=gap) {
-      const nx=x/width, ny=y/height;
-      const waveA=Math.sin(nx*7.4 + ny*3.1)*34;
-      const waveB=Math.sin(nx*4.2 - ny*5.2)*24;
-      const waveC=Math.cos(nx*9.3 + ny*2.1)*12;
-      const ridge=Math.max(0, 1-Math.abs(y-(height*.22+waveA+waveB))/105);
-      const ridge2=Math.max(0, 1-Math.abs(y-(height*.72-waveA*.8+waveC))/115);
-      points.push({x:x+(Math.sin(y*.025)*2),y:y+(Math.cos(x*.018)*2),a:.08+(ridge+ridge2)*.22,phase:(x+y)*.008});
+    elements.days.textContent = String(days).padStart(2, "0");
+    elements.hours.textContent = String(hours).padStart(2, "0");
+    elements.minutes.textContent = String(minutes).padStart(2, "0");
+    elements.seconds.textContent = String(seconds).padStart(2, "0");
+}
+
+updateCountdown();
+setInterval(updateCountdown, 1000);
+
+/* Background waves */
+
+const canvas = document.getElementById("backgroundCanvas");
+const ctx = canvas.getContext("2d");
+
+let width = 0;
+let height = 0;
+let particles = [];
+let animationFrame;
+
+function resizeCanvas() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    width = window.innerWidth;
+    height = window.innerHeight;
+
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    createParticles();
+}
+
+function createParticles() {
+    particles = [];
+
+    const spacing = width < 600 ? 38 : 48;
+    const columns = Math.ceil(width / spacing);
+    const rows = Math.ceil(height / spacing);
+
+    for (let y = 0; y <= rows; y++) {
+        for (let x = 0; x <= columns; x++) {
+            particles.push({
+                x: x * spacing,
+                y: y * spacing,
+                baseX: x * spacing,
+                baseY: y * spacing,
+                phase: Math.random() * Math.PI * 2,
+                size: Math.random() * 1.1 + 0.35,
+                opacity: Math.random() * 0.15 + 0.035
+            });
+        }
     }
-    draw(0);
-  }
-  function draw(t) {
-    ctx.clearRect(0,0,width,height);
-    for(const p of points) {
-      const pulse=reduceMotion?0:Math.sin(t*.00035+p.phase)*.018;
-      ctx.fillStyle=`rgba(42,126,218,${Math.max(.035,p.a+pulse)})`;
-      ctx.fillRect(p.x,p.y,1.15,1.15);
-    }
-    if(!reduceMotion) raf=requestAnimationFrame(draw);
-  }
-  window.addEventListener('resize',resize,{passive:true});
-  resize();
-  if(!reduceMotion){cancelAnimationFrame(raf);raf=requestAnimationFrame(draw);}
-})();
+}
 
-// Interactive project tree folders.
-document.querySelectorAll('.file-group-title').forEach(button => {
-  button.addEventListener('click', () => {
-    const group = button.closest('.file-tree-group');
-    const open = group.classList.toggle('is-open');
-    button.setAttribute('aria-expanded', String(open));
-  });
+let time = 0;
+
+function drawBackground() {
+    ctx.clearRect(0, 0, width, height);
+    time += 0.004;
+
+    for (const particle of particles) {
+        const waveOne = Math.sin(particle.baseX * 0.004 + time + particle.phase) * 9;
+        const waveTwo = Math.cos(particle.baseY * 0.006 + time * 0.7) * 7;
+
+        const x = particle.baseX + waveOne;
+        const y = particle.baseY + waveTwo;
+
+        ctx.beginPath();
+        ctx.arc(x, y, particle.size, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(210, 210, 210, ${particle.opacity})`;
+        ctx.fill();
+    }
+
+    animationFrame = requestAnimationFrame(drawBackground);
+}
+
+window.addEventListener("resize", resizeCanvas);
+
+resizeCanvas();
+drawBackground();
+
+document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+        cancelAnimationFrame(animationFrame);
+    } else {
+        drawBackground();
+    }
 });
