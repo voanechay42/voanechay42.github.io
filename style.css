@@ -9,6 +9,7 @@
     --background: #000000;
     --foreground: #f5f5f5;
     --muted: #858585;
+    --star-red: #EC4D4D;
 }
 
 * {
@@ -68,7 +69,7 @@ body {
     pointer-events: none;
 }
 
-/* ---------- Noise ---------- */
+/* ---------- Noise overlay ---------- */
 
 .noise-overlay {
     position: fixed;
@@ -97,62 +98,18 @@ body {
 }
 
 .announcement {
-    position: relative;
     width: 100%;
     display: flex;
     flex-direction: column;
     align-items: center;
     text-align: center;
-    gap: 16px;
-    transform: translateY(-12px);
-    padding: 40px 44px;
+    gap: 18px;
 }
 
-/* ---------- Corner brackets (декор) ---------- */
-
-.corner {
-    position: absolute;
-    width: 20px;
-    height: 20px;
-    border-color: rgba(255, 255, 255, 0.28);
-    border-style: solid;
-    border-width: 0;
-    pointer-events: none;
-    animation: cornerPulse 6s ease-in-out infinite;
-}
-
-.corner-tl {
-    top: 0;
-    left: 0;
-    border-top-width: 1px;
-    border-left-width: 1px;
-}
-
-.corner-tr {
-    top: 0;
-    right: 0;
-    border-top-width: 1px;
-    border-right-width: 1px;
-}
-
-.corner-bl {
-    bottom: 0;
-    left: 0;
-    border-bottom-width: 1px;
-    border-left-width: 1px;
-}
-
-.corner-br {
-    bottom: 0;
-    right: 0;
-    border-bottom-width: 1px;
-    border-right-width: 1px;
-}
-
-/* ---------- Title (увеличен) ---------- */
+/* ---------- Title ---------- */
 
 .title-wrapper {
-    margin: 0;
+    margin-top: 24px;
 }
 
 .title {
@@ -170,32 +127,38 @@ body {
         0 0 40px rgba(255, 255, 255, 0.15),
         0 0 90px rgba(255, 255, 255, 0.07),
         0 0 170px rgba(255, 255, 255, 0.04);
+    filter: url(#textNoise);
 }
 
+/* ---------- Stars (letter flicker) ---------- */
+
 .stars {
-    display: inline-block;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.06em;
     font-size: 0.72em;
     font-weight: 500;
-    letter-spacing: -0.12em;
-    transform: translateY(-0.035em);
     color: #d6d6d6;
     text-shadow:
         0 0 14px rgba(255, 255, 255, 0.20),
         0 0 40px rgba(255, 255, 255, 0.10);
+    transform: translateY(-0.035em);
+    letter-spacing: 0;
 }
 
-/* ---------- Divider (декор) ---------- */
+.star {
+    display: inline-block;
+    min-width: 0.7em;
+    text-align: center;
+    transition: color 0.12s ease;
+}
 
-.divider {
-    width: clamp(140px, 26vw, 340px);
-    height: 1px;
-    background: linear-gradient(
-        90deg,
-        transparent 0%,
-        rgba(255, 255, 255, 0.28) 50%,
-        transparent 100%
-    );
-    margin: 6px 0;
+.star.is-letter {
+    color: var(--star-red);
+    text-shadow:
+        0 0 14px rgba(236, 77, 77, 0.85),
+        0 0 30px rgba(236, 77, 77, 0.45),
+        0 0 60px rgba(236, 77, 77, 0.25);
 }
 
 /* ---------- Date ---------- */
@@ -214,25 +177,27 @@ body {
         0 0 14px rgba(255, 255, 255, 0.30),
         0 0 34px rgba(255, 255, 255, 0.17),
         0 0 70px rgba(255, 255, 255, 0.08);
+    filter: url(#textNoise);
 }
 
-/* ---------- Countdown ---------- */
+/* ---------- Countdown (flip digits) ---------- */
 
 .countdown {
     display: flex;
     align-items: baseline;
     justify-content: center;
     gap: clamp(18px, 2.6vw, 38px);
-    margin: 6px 0 0 0;
+    margin: 8px 0 0 0;
     filter:
+        url(#textNoise)
         drop-shadow(0 0 10px rgba(255, 255, 255, 0.16))
         drop-shadow(0 0 26px rgba(255, 255, 255, 0.08));
 }
 
 .time-unit {
-    display: flex;
+    display: inline-flex;
     align-items: baseline;
-    gap: 6px;
+    gap: 5px;
     color: #c4c4c4;
     font-size: clamp(19px, 2.4vw, 28px);
     font-weight: 400;
@@ -243,15 +208,42 @@ body {
 }
 
 .time-value {
-    min-width: 2ch;
+    display: inline-flex;
+    align-items: baseline;
     color: #f0f0f0;
     font-size: 1.15em;
     font-weight: 400;
-    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
     text-shadow:
         0 0 12px rgba(255, 255, 255, 0.32),
         0 0 28px rgba(255, 255, 255, 0.16),
         0 0 52px rgba(255, 255, 255, 0.08);
+}
+
+.digit-slot {
+    display: inline-grid;
+    grid-template-areas: "d";
+    place-items: center;
+    width: 0.62em;
+    height: 1em;
+    overflow: hidden;
+    line-height: 1;
+}
+
+.digit {
+    grid-area: d;
+    line-height: 1;
+    will-change: transform, opacity;
+}
+
+.digit-in {
+    transform: translateY(-100%);
+    opacity: 0;
+    animation: digitIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.digit-out {
+    animation: digitOut 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .time-label {
@@ -264,13 +256,14 @@ body {
 
 /* ---------- Animations ---------- */
 
-@keyframes cornerPulse {
-    0%, 100% {
-        opacity: 0.55;
-    }
-    50% {
-        opacity: 1;
-    }
+@keyframes digitIn {
+    from { transform: translateY(-100%); opacity: 0; }
+    to   { transform: translateY(0);     opacity: 1; }
+}
+
+@keyframes digitOut {
+    from { transform: translateY(0);     opacity: 1; }
+    to   { transform: translateY(100%);  opacity: 0; }
 }
 
 @keyframes noiseMove {
@@ -289,8 +282,11 @@ body {
     }
 
     .announcement {
-        padding: 28px 22px;
-        gap: 12px;
+        gap: 14px;
+    }
+
+    .title-wrapper {
+        margin-top: 16px;
     }
 
     .title {
@@ -309,11 +305,6 @@ body {
     .time-unit {
         gap: 3px;
         font-size: 17px;
-    }
-
-    .corner {
-        width: 14px;
-        height: 14px;
     }
 }
 
