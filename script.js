@@ -34,7 +34,7 @@ document.addEventListener("keydown", (e) => {
 
 /* ---------- Countdown (flip digits) ---------- */
 
-const targetDate = new Date("2026-12-25T21:00:00Z").getTime();
+const targetDate = new Date("2026-12-31T21:00:00Z").getTime();
 
 const counters = {
     days: document.getElementById("days"),
