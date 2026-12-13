@@ -38,7 +38,6 @@ body {
     font-family: "NoBan", "Inter", sans-serif;
     -webkit-font-smoothing: antialiased;
 
-    /* защита от выделения текста */
     user-select: none;
     -webkit-user-select: none;
     -moz-user-select: none;
@@ -123,18 +122,20 @@ body {
 }
 
 .announcement {
+    position: relative;
+    top: -20px;                 /* весь блок выше */
     width: 100%;
     display: flex;
     flex-direction: column;
     align-items: center;
     text-align: center;
-    gap: 18px;
+    gap: 16px;                  /* РАВНЫЙ интервал между всеми блоками */
 }
 
 /* ---------- Title ---------- */
 
 .title-wrapper {
-    margin-top: 24px;
+    margin: 0;
 }
 
 .title {
@@ -153,6 +154,8 @@ body {
         0 0 90px rgba(255, 255, 255, 0.07),
         0 0 170px rgba(255, 255, 255, 0.04);
     filter: url(#textNoise);
+
+    animation: introUp 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
 /* ---------- Stars ---------- */
@@ -186,7 +189,7 @@ body {
         0 0 60px rgba(236, 77, 77, 0.25);
 }
 
-/* ---------- Date (шрифт NoBan1) ---------- */
+/* ---------- Date ---------- */
 
 .date-wrapper {
     margin: 0;
@@ -204,16 +207,21 @@ body {
         0 0 34px rgba(255, 255, 255, 0.17),
         0 0 70px rgba(255, 255, 255, 0.08);
     filter: url(#textNoise);
+
+    animation: introUp 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 0.12s both;
 }
 
-/* ---------- Countdown (без фона/фильтра) ---------- */
+/* ---------- Countdown — БЕЗ фона, БЕЗ фильтра ---------- */
 
 .countdown {
     display: flex;
     align-items: baseline;
     justify-content: center;
     gap: clamp(18px, 2.6vw, 38px);
-    margin: 8px 0 0 0;
+    margin: 0;
+    background: transparent;
+
+    animation: introUp 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 0.24s both;
 }
 
 .time-unit {
@@ -227,7 +235,10 @@ body {
     text-shadow:
         0 0 10px rgba(255, 255, 255, 0.20),
         0 0 24px rgba(255, 255, 255, 0.10);
+    background: transparent;
 }
+
+/* значение: свечение через drop-shadow (не режется overflow-слотами) */
 
 .time-value {
     display: inline-flex;
@@ -236,13 +247,14 @@ body {
     font-size: 1.15em;
     font-weight: 400;
     font-variant-numeric: tabular-nums;
-    text-shadow:
-        0 0 12px rgba(255, 255, 255, 0.32),
-        0 0 28px rgba(255, 255, 255, 0.16),
-        0 0 52px rgba(255, 255, 255, 0.08);
+    text-shadow: none;          /* ← убрано: text-shadow резался слотами */
+    background: transparent;
+    filter:
+        drop-shadow(0 0 7px rgba(255, 255, 255, 0.30))
+        drop-shadow(0 0 18px rgba(255, 255, 255, 0.14));
 }
 
-/* цифровые слоты: absolute-слои гарантированно не наслаиваются */
+/* слоты цифр */
 
 .digit-slot {
     position: relative;
@@ -252,6 +264,7 @@ body {
     overflow: hidden;
     line-height: 1;
     vertical-align: baseline;
+    background: transparent;
 }
 
 .digit {
@@ -265,6 +278,8 @@ body {
     justify-content: center;
     line-height: 1;
     will-change: transform, opacity;
+    text-shadow: none;
+    background: transparent;
 }
 
 .digit-in {
@@ -286,6 +301,17 @@ body {
 }
 
 /* ---------- Animations ---------- */
+
+@keyframes introUp {
+    from {
+        opacity: 0;
+        transform: translateY(24px) scale(0.97);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
 
 @keyframes digitIn {
     from { transform: translateY(-100%); opacity: 0; }
@@ -313,11 +339,8 @@ body {
     }
 
     .announcement {
-        gap: 14px;
-    }
-
-    .title-wrapper {
-        margin-top: 16px;
+        gap: 12px;
+        top: -14px;
     }
 
     .title {
