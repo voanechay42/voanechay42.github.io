@@ -1,3 +1,37 @@
+/* ---------- Защита от выделения / "Исследовать элемент" ---------- */
+
+document.addEventListener("contextmenu", (e) => e.preventDefault());
+document.addEventListener("selectstart", (e) => e.preventDefault());
+document.addEventListener("dragstart", (e) => e.preventDefault());
+
+document.addEventListener("keydown", (e) => {
+    const key = e.key.toLowerCase();
+
+    // F12
+    if (e.key === "F12") {
+        e.preventDefault();
+        return false;
+    }
+
+    // Ctrl/Cmd + Shift + I / J / C
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && ["i", "j", "c"].includes(key)) {
+        e.preventDefault();
+        return false;
+    }
+
+    // Ctrl/Cmd + U (view-source) / S (save)
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && ["u", "s"].includes(key)) {
+        e.preventDefault();
+        return false;
+    }
+
+    // Ctrl/Cmd + A (select all)
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && key === "a") {
+        e.preventDefault();
+        return false;
+    }
+});
+
 /* ---------- Countdown (flip digits) ---------- */
 
 const targetDate = new Date("2026-12-25T21:00:00Z").getTime();
@@ -12,45 +46,49 @@ const counters = {
 const countdown = document.getElementById("countdown");
 
 function setValue(el, newValue) {
-    const chars = String(newValue).split("");
+    const str = String(newValue).padStart(2, "0");
 
-    // Add missing slots
-    while (el.children.length < chars.length) {
+    // Создаём недостающие слоты
+    while (el.children.length < str.length) {
         const i = el.children.length;
         const slot = document.createElement("span");
         slot.className = "digit-slot";
+
         const digit = document.createElement("span");
         digit.className = "digit";
-        digit.textContent = chars[i];
+        digit.textContent = str[i];
+
         slot.appendChild(digit);
+        slot.dataset.value = str[i];
         el.appendChild(slot);
     }
 
-    // Remove extra slots
-    while (el.children.length > chars.length) {
+    // Убираем лишние слоты
+    while (el.children.length > str.length) {
         el.lastElementChild.remove();
     }
 
-    // Diff each slot, flip if changed
-    const slots = Array.from(el.children);
-    for (let i = 0; i < chars.length; i++) {
-        const slot = slots[i];
-        const current = slot.querySelector(".digit");
-        if (!current) continue;
-        if (current.textContent !== chars[i]) {
-            flipSlot(slot, chars[i]);
+    // Точечный флип только изменившихся слотов
+    for (let i = 0; i < str.length; i++) {
+        const slot = el.children[i];
+        if (slot.dataset.value !== str[i]) {
+            flipSlot(slot, str[i]);
+            slot.dataset.value = str[i];
         }
     }
 }
 
 function flipSlot(slot, newChar) {
-    const oldDigit = slot.querySelector(".digit");
-    if (oldDigit) {
-        oldDigit.classList.add("digit-out");
+    // Все существующие цифры отправляем на выход и подчищаем
+    slot.querySelectorAll(".digit").forEach((d) => {
+        d.classList.remove("digit-in");
+        d.classList.add("digit-out");
         setTimeout(() => {
-            if (oldDigit.parentNode === slot) oldDigit.remove();
-        }, 360);
-    }
+            if (d.parentNode === slot) d.remove();
+        }, 400);
+    });
+
+    // Новая цифра — сверху, с анимацией
     const newDigit = document.createElement("span");
     newDigit.className = "digit digit-in";
     newDigit.textContent = newChar;
@@ -79,7 +117,7 @@ function updateCountdown() {
 updateCountdown();
 setInterval(updateCountdown, 1000);
 
-/* ---------- Mouse tracking (для снежинок) ---------- */
+/* ---------- Mouse tracking (снежинки) ---------- */
 
 const mouse = { x: -9999, y: -9999, active: false };
 
@@ -106,7 +144,7 @@ window.addEventListener("touchend", () => {
     mouse.active = false;
 });
 
-/* ---------- Stars: random letter flicker ---------- */
+/* ---------- Stars: случайные буквы ---------- */
 
 const starEls = Array.from(document.querySelectorAll(".star"));
 const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
