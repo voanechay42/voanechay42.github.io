@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#000000">
+    <meta name="description" content="NoBan ******">
+    <title>NoBan ******</title>
+
+    <link rel="icon" type="image/png" href="assets/NoBan.png">
+    <link rel="apple-touch-icon" href="assets/NoBan.png">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <div class="background">
+        <div class="background-glow"></div>
+        <canvas id="dotsCanvas" class="dots-canvas"></canvas>
+    </div>
+
+    <main class="main">
+        <section class="announcement">
+
+            <div class="title-wrapper">
+                <h1 class="title">
+                    <span>NoBan</span>
+                    <span class="stars" aria-label="******">
+                        <span class="star">*</span><span class="star">*</span><span class="star">*</span><span class="star">*</span><span class="star">*</span><span class="star">*</span>
+                    </span>
+                </h1>
+            </div>
+
+            <div class="date-wrapper">
+                <div class="date" id="date">01.01.2027</div>
+            </div>
+
+            <div class="countdown" id="countdown">
+                <div class="time-unit">
+                    <span class="time-value" id="days"></span>
+                    <span class="time-label">д</span>
+                </div>
+
+                <div class="time-unit">
+                    <span class="time-value" id="hours"></span>
+                    <span class="time-label">ч</span>
+                </div>
+
+                <div class="time-unit">
+                    <span class="time-value" id="minutes"></span>
+                    <span class="time-label">м</span>
+                </div>
+
+                <div class="time-unit">
+                    <span class="time-value" id="seconds"></span>
+                    <span class="time-label">с</span>
+                </div>
+            </div>
+
+        </section>
+    </main>
+
+    <canvas id="snowCanvas" class="snow-canvas"></canvas>
+
+    <div class="noise-overlay"></div>
+
+    <svg width="0" height="0" aria-hidden="true" style="position: absolute; pointer-events: none;">
+        <filter id="textNoise" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB">
+            <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="3" stitchTiles="stitch" result="noise"/>
+            <feColorMatrix in="noise" type="saturate" values="0" result="monoNoise"/>
+            <feComposite in="monoNoise" in2="SourceGraphic" operator="in" result="noiseClipped"/>
+            <feComposite in="SourceGraphic" in2="noiseClipped" operator="arithmetic"
+                         k1="0" k2="0.8" k3="0.2" k4="0"/>
+        </filter>
+    </svg>
+
+    <script src="script.js"></script>
+</body>
+</html>
