@@ -65,19 +65,15 @@
     }
 
     const notesList = byId("release-notes");
-    notesList.replaceChildren();
-    getReleaseNotes(release.body).forEach((note) => {
-      const item = document.createElement("li");
-      item.textContent = note;
-      notesList.appendChild(item);
-    });
+    renderGithubMarkdown(notesList, release.body || "Описание изменений пока не добавлено.");
+    byId("stat-version").textContent = release.tag;
 
     const download = byId("release-download");
     download.href = release.downloadUrl || release.url || RELEASES_URL;
-    download.textContent = "Скачать " + release.tag;
+    download.textContent = "Начать пользоваться";
     const arrow = document.createElement("span");
     arrow.setAttribute("aria-hidden", "true");
-    arrow.textContent = "↗";
+    arrow.innerHTML = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m-5 5 5-5 5 5M5 16v4h14v-4"/></svg>';
     download.appendChild(arrow);
     download.title = release.assetName || "Открыть последний релиз";
     download.target = "_blank";
@@ -140,7 +136,7 @@
         byId("release-date").textContent = "Попробуйте позже";
         const list = byId("release-notes");
         list.replaceChildren();
-        const item = document.createElement("li");
+        const item = document.createElement("p");
         item.textContent = "Откройте страницу GitHub, чтобы посмотреть последний опубликованный релиз.";
         list.appendChild(item);
         const download = byId("release-download");
@@ -150,6 +146,68 @@
         releaseCard.setAttribute("aria-busy", "false");
       }
     }
+  }
+
+
+  function appendInlineMarkdown(parent, source) {
+    const pattern = /(\[[^\]]+\]\(https?:\/\/[^\s)]+\)|\*\*[^*]+\*\*|__[^_]+__|\x60[^\x60]+\x60|\*[^*]+\*|_[^_]+_)/g;
+    let last = 0, match;
+    while ((match = pattern.exec(source))) {
+      parent.appendChild(document.createTextNode(source.slice(last, match.index)));
+      const token = match[0]; let node;
+      if (token.startsWith("[")) { const parts=token.match(/^\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/); node=document.createElement("a");node.textContent=parts[1];node.href=parts[2];node.target="_blank";node.rel="noopener noreferrer"; }
+      else if (token.startsWith("`")) { node=document.createElement("code");node.textContent=token.slice(1,-1); }
+      else if (token.startsWith("**")||token.startsWith("__")) { node=document.createElement("strong");node.textContent=token.slice(2,-2); }
+      else { node=document.createElement("em");node.textContent=token.slice(1,-1); }
+      parent.appendChild(node);last=pattern.lastIndex;
+    }
+    parent.appendChild(document.createTextNode(source.slice(last)));
+  }
+  function renderGithubMarkdown(container, markdown) {
+    container.replaceChildren();const lines=String(markdown||"").replace(/\r/g,"").split("\n");
+    let list=null,paragraph=[],code=false,codeLines=[];
+    const flush=()=>{if(!paragraph.length)return;const p=document.createElement("p");appendInlineMarkdown(p,paragraph.join(" "));container.appendChild(p);paragraph=[];};
+    for(const raw of lines){const line=raw.trim();
+      if(line.startsWith("```")){flush();list=null;if(!code){code=true;codeLines=[];}else{const pre=document.createElement("pre"),el=document.createElement("code");el.textContent=codeLines.join("\n");pre.appendChild(el);container.appendChild(pre);code=false;}continue;}
+      if(code){codeLines.push(raw);continue;}if(!line){flush();list=null;continue;}
+      if(/^---+$/.test(line)){flush();list=null;container.appendChild(document.createElement("hr"));continue;}
+      const heading=line.match(/^(#{1,3})\s+(.+)$/);if(heading){flush();list=null;const h=document.createElement("h"+(heading[1].length+1));appendInlineMarkdown(h,heading[2]);container.appendChild(h);continue;}
+      if(line.startsWith(">")){flush();list=null;const q=document.createElement("blockquote");appendInlineMarkdown(q,line.replace(/^>\s?/,""));container.appendChild(q);continue;}
+      const bullet=line.match(/^[-*+]\s+(.+)$/),numbered=line.match(/^\d+[.)]\s+(.+)$/);
+      if(bullet||numbered){flush();const kind=numbered?"ol":"ul";if(!list||list.tagName.toLowerCase()!==kind){list=document.createElement(kind);container.appendChild(list);}const li=document.createElement("li");appendInlineMarkdown(li,(bullet||numbered)[1]);list.appendChild(li);continue;}
+      list=null;paragraph.push(line);
+    }
+    flush();if(code){const pre=document.createElement("pre"),el=document.createElement("code");el.textContent=codeLines.join("\n");pre.appendChild(el);container.appendChild(pre);}
+    if(!container.childNodes.length){const p=document.createElement("p");p.textContent="Описание изменений пока не добавлено.";container.appendChild(p);}
+  }
+  async function loadProjectStats(){
+    const base="https://api.github.com/repos/voanechay42/NoBan";
+    try{const [repoRaw,releasesRaw]=await Promise.all([fetchWithTimeout(base),fetchWithTimeout(base+"/releases?per_page=100")]);const repo=JSON.parse(repoRaw),releases=JSON.parse(releasesRaw);
+      const downloads=releases.reduce((total,release)=>total+(Array.isArray(release.assets)?release.assets.reduce((sum,asset)=>sum+Number(asset.download_count||0),0):0),0);
+      byId("stat-downloads").textContent=new Intl.NumberFormat("ru-RU").format(downloads);byId("stat-stars").textContent=new Intl.NumberFormat("ru-RU").format(Number(repo.stargazers_count||0));
+    }catch(_){["stat-downloads","stat-stars"].forEach(id=>byId(id).textContent="—");}
+  }
+  function setupProfileBrowser(){
+    const options=Array.from(document.querySelectorAll(".profile-option"));
+    options.forEach((option,index)=>option.addEventListener("click",()=>{options.forEach(item=>{item.classList.remove("is-active");item.setAttribute("aria-pressed","false");});option.classList.add("is-active");option.setAttribute("aria-pressed","true");
+      const letter=option.dataset.profile;byId("profile-mark").textContent=letter;byId("profile-title").textContent="Профиль "+letter;
+      byId("profile-description").textContent="Этот профиль доступен в основном меню NoBan. Выбери его в лаунчере, чтобы запустить соответствующую конфигурацию.";byId("profile-counter").textContent=String(index+1).padStart(2,"0")+" / 18";
+    }));
+  }
+  function setupMotion(){
+    if(!window.matchMedia("(hover: hover) and (pointer: fine)").matches||window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+    document.querySelectorAll(".button").forEach(button=>{
+      button.addEventListener("pointermove",event=>{const r=button.getBoundingClientRect(),x=(event.clientX-r.left)/r.width,y=(event.clientY-r.top)/r.height,dx=x-.5,dy=y-.5;
+        button.style.setProperty("--mx",(x*100)+"%");button.style.setProperty("--my",(y*100)+"%");button.style.transform="translate3d("+(dx*7)+"px,"+(dy*5)+"px,0) scaleX("+(1+Math.abs(dx)*.035)+") scaleY("+(1-Math.abs(dx)*.012)+")";});
+      button.addEventListener("pointerleave",()=>{button.style.transform="";button.classList.remove("is-pressed");});
+      button.addEventListener("pointerdown",()=>{button.classList.add("is-pressed");button.style.transform="scale(1.055)";});
+      button.addEventListener("pointerup",()=>{button.classList.remove("is-pressed");button.style.transform="";});
+      button.addEventListener("pointercancel",()=>{button.classList.remove("is-pressed");button.style.transform="";});
+    });
+    document.querySelectorAll(".showcase-window,.hero-visual").forEach(frame=>{const img=frame.querySelector("img");if(!img)return;
+      frame.addEventListener("pointermove",event=>{const r=frame.getBoundingClientRect(),x=(event.clientX-r.left)/r.width-.5,y=(event.clientY-r.top)/r.height-.5;img.style.setProperty("--image-x",(x*8)+"px");img.style.setProperty("--image-y",(y*6)+"px");img.style.setProperty("--image-scale","1.018");});
+      frame.addEventListener("pointerleave",()=>{img.style.setProperty("--image-x","0px");img.style.setProperty("--image-y","0px");img.style.setProperty("--image-scale","1");});
+    });
   }
 
   const menuToggle = document.querySelector(".menu-toggle");
@@ -200,5 +258,5 @@
   }
 
   byId("current-year").textContent = String(new Date().getFullYear());
-  loadLatestRelease();
+  setupProfileBrowser(); setupMotion(); loadProjectStats(); loadLatestRelease();
 })();

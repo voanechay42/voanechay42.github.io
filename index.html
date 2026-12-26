@@ -12,7 +12,7 @@
   <title>NoBan — проект для Windows</title>
   <link rel="icon" type="image/svg+xml" href="assets/NoBan-logo.svg">
   <link rel="apple-touch-icon" href="assets/NoBan-logo.svg">
-  <link rel="preload" href="assets/NoBan1.otf" as="font" type="font/otf" crossorigin>
+  <link rel="preload" href="assets/NoBan.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="stylesheet" href="style.css">
   <script src="script.js" defer></script>
 </head>
@@ -31,56 +31,48 @@
       <div class="nav-links" id="nav-links">
         <a href="#about">О проекте</a>
         <a href="#features">Возможности</a>
+        <a href="#profiles">Профили</a>
         <a href="#interface">Интерфейс</a>
         <a href="#release">Релиз</a>
       </div>
-      <a class="button button--small button--accent nav-cta" href="#release">Скачать <span aria-hidden="true">↗</span></a>
+      <a class="button button--small button--accent nav-cta" href="#release">Начать пользоваться <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg></a>
     </nav>
   </header>
 
   <main>
     <section class="hero shell" id="about">
       <div class="hero-copy reveal">
-        <div class="eyebrow"><span class="eyebrow-dot"></span> Проект для Windows <span class="eyebrow-line"></span> <span class="eyebrow-version">NoBan v9.0 готовится</span></div>
+        
         <h1>Подключение.<br><span>Под твоим</span><br>контролем.</h1>
         <p class="hero-lead">NoBan — проект для Windows с набором профилей и инструментами управления. Без лишнего интерфейса: только нужные функции и понятные настройки.</p>
         <div class="hero-actions">
-          <a class="button button--accent" href="#release">Скачать NoBan <span aria-hidden="true">↗</span></a>
+          <a class="button button--accent" href="#release">Начать пользоваться <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m-5 5 5-5 5 5M5 16v4h14v-4"/></svg></a>
           <a class="button button--quiet" href="#interface">Посмотреть интерфейс <span aria-hidden="true">↓</span></a>
         </div>
-        <div class="hero-meta">
-          <div class="meta-item"><span class="meta-value">18</span><span class="meta-label">профилей A–R</span></div>
+        <div class="hero-meta live-stats" aria-label="Статистика проекта">
+          <div class="meta-item"><span class="meta-value" id="stat-downloads">—</span><span class="meta-label">скачиваний релизов</span></div>
           <span class="meta-separator"></span>
-          <div class="meta-item"><span class="meta-value">2</span><span class="meta-label">основных меню</span></div>
+          <div class="meta-item"><span class="meta-value" id="stat-stars">—</span><span class="meta-label">звёзд GitHub</span></div>
           <span class="meta-separator"></span>
-          <div class="meta-item"><span class="meta-value">Windows</span><span class="meta-label">платформа проекта</span></div>
+          <div class="meta-item"><span class="meta-value" id="stat-version">—</span><span class="meta-label">последняя версия</span></div>
         </div>
       </div>
       <div class="hero-visual reveal reveal-delay" aria-label="Предпросмотр интерфейса NoBan">
         <div class="visual-orbit visual-orbit--one"></div>
         <div class="visual-orbit visual-orbit--two"></div>
         <div class="terminal-card">
-          <div class="terminal-topbar">
-            <div class="window-dots"><i></i><i></i><i></i></div>
-            <span>noban.exe <b>·</b> preview</span>
-            <span class="terminal-status"><i></i> UI preview</span>
-          </div>
+          <div class="terminal-topbar"><div class="window-dots"><i></i><i></i><i></i></div><span class="terminal-status"><i></i> Интерфейс</span></div>
           <img class="terminal-image" src="assets/noban-menu-v9.svg" alt="Главное меню NoBan v9.0 с выбором профиля" width="641" height="315">
           <div class="terminal-footer"><span><i></i> NoBan launcher</span><span>18 profiles</span></div>
         </div>
-        <div class="floating-note"><span class="note-mark">N</span><span><b>Свой подход</b><small>Собственный интерфейс NoBan</small></span></div>
+        
       </div>
-    </section>
-
-    <section class="intro-strip shell reveal">
-      <p>Один проект — два понятных инструмента.</p>
-      <span>Лаунчер для выбора профиля и отдельное меню управления.</span>
     </section>
 
     <section class="section shell" id="features">
       <div class="section-heading reveal">
-        <div><span class="section-kicker">ВОЗМОЖНОСТИ</span><h2>Всё важное.<br><span>Ничего лишнего.</span></h2></div>
-        <p>Функции, которые уже есть в проекте. Никаких обещаний о несуществующих возможностях.</p>
+        <div><h2>Всё важное.<br><span>Ничего лишнего.</span></h2></div>
+        
       </div>
       <div class="feature-grid">
         <article class="feature-card feature-card--large reveal">
@@ -99,50 +91,62 @@
       </div>
     </section>
 
+    <section class="profiles-section shell" id="profiles">
+      <div class="section-heading reveal"><div><h2>Выбор профиля.<br><span>Без лишних догадок.</span></h2></div><p>Просматривай список и выбирай профиль. Полный запуск и настройка выполняются в NoBan.</p></div>
+      <div class="profile-browser reveal">
+        <div class="profile-list-wrap"><div class="profile-list-heading"><span>ДОСТУПНЫЕ ПРОФИЛИ</span><span>18</span></div><div class="profile-list" role="group" aria-label="Список профилей">
+          <button class="profile-option is-active" type="button" data-profile="A" aria-pressed="true"><span class="profile-option-letter">A</span><span class="profile-option-name">Профиль A</span><svg class="icon profile-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button><button class="profile-option" type="button" data-profile="B" aria-pressed="false"><span class="profile-option-letter">B</span><span class="profile-option-name">Профиль B</span><svg class="icon profile-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button><button class="profile-option" type="button" data-profile="C" aria-pressed="false"><span class="profile-option-letter">C</span><span class="profile-option-name">Профиль C</span><svg class="icon profile-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button><button class="profile-option" type="button" data-profile="D" aria-pressed="false"><span class="profile-option-letter">D</span><span class="profile-option-name">Профиль D</span><svg class="icon profile-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button><button class="profile-option" type="button" data-profile="E" aria-pressed="false"><span class="profile-option-letter">E</span><span class="profile-option-name">Профиль E</span><svg class="icon profile-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button><button class="profile-option" type="button" data-profile="F" aria-pressed="false"><span class="profile-option-letter">F</span><span class="profile-option-name">Профиль F</span><svg class="icon profile-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button><button class="profile-option" type="button" data-profile="G" aria-pressed="false"><span class="profile-option-letter">G</span><span class="profile-option-name">Профиль G</span><svg class="icon profile-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button><button class="profile-option" type="button" data-profile="H" aria-pressed="false"><span class="profile-option-letter">H</span><span class="profile-option-name">Профиль H</span><svg class="icon profile-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button><button class="profile-option" type="button" data-profile="I" aria-pressed="false"><span class="profile-option-letter">I</span><span class="profile-option-name">Профиль I</span><svg class="icon profile-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button><button class="profile-option" type="button" data-profile="J" aria-pressed="false"><span class="profile-option-letter">J</span><span class="profile-option-name">Профиль J</span><svg class="icon profile-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button><button class="profile-option" type="button" data-profile="K" aria-pressed="false"><span class="profile-option-letter">K</span><span class="profile-option-name">Профиль K</span><svg class="icon profile-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button><button class="profile-option" type="button" data-profile="L" aria-pressed="false"><span class="profile-option-letter">L</span><span class="profile-option-name">Профиль L</span><svg class="icon profile-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button><button class="profile-option" type="button" data-profile="M" aria-pressed="false"><span class="profile-option-letter">M</span><span class="profile-option-name">Профиль M</span><svg class="icon profile-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button><button class="profile-option" type="button" data-profile="N" aria-pressed="false"><span class="profile-option-letter">N</span><span class="profile-option-name">Профиль N</span><svg class="icon profile-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button><button class="profile-option" type="button" data-profile="O" aria-pressed="false"><span class="profile-option-letter">O</span><span class="profile-option-name">Профиль O</span><svg class="icon profile-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button><button class="profile-option" type="button" data-profile="P" aria-pressed="false"><span class="profile-option-letter">P</span><span class="profile-option-name">Профиль P</span><svg class="icon profile-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button><button class="profile-option" type="button" data-profile="Q" aria-pressed="false"><span class="profile-option-letter">Q</span><span class="profile-option-name">Профиль Q</span><svg class="icon profile-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button><button class="profile-option" type="button" data-profile="R" aria-pressed="false"><span class="profile-option-letter">R</span><span class="profile-option-name">Профиль R</span><svg class="icon profile-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+        </div></div>
+        <div class="profile-detail" aria-live="polite"><div class="profile-detail-top"><span class="profile-detail-mark" id="profile-mark">A</span><span class="profile-available"><i></i> В составе NoBan</span></div><span class="profile-detail-label">ВЫБРАННЫЙ ПРОФИЛЬ</span><h3 id="profile-title">Профиль A</h3><p id="profile-description">Этот профиль доступен в основном меню NoBan. Выбери его в лаунчере, чтобы запустить соответствующую конфигурацию.</p><div class="profile-detail-foot"><span>NOBAN / PROFILE</span><span id="profile-counter">01 / 18</span></div></div>
+      </div>
+    </section>
+
     <section class="interface-section" id="interface">
       <div class="shell section">
         <div class="section-heading section-heading--center reveal">
-          <span class="section-kicker">ИНТЕРФЕЙС</span>
+          
           <h2>Просто открыть.<br><span>Легко разобраться.</span></h2>
-          <p>Превью главного меню и оригинальный скриншот меню управления NoBan.</p>
+          <p>Главное меню и меню управления NoBan.</p>
         </div>
         <div class="showcase-grid">
           <figure class="showcase-card reveal">
-            <div class="showcase-window"><div class="showcase-bar"><span class="window-dots"><i></i><i></i><i></i></span><span>NoBan.bat</span><span class="showcase-index">01 / LAUNCHER</span></div><img src="assets/noban-menu-v9.svg" alt="Предпросмотр главного меню NoBan v9.0" width="641" height="315" loading="lazy"></div>
-            <figcaption><span><b>Главное меню</b><small>Выбор одного из профилей</small></span><span class="caption-arrow">↗</span></figcaption>
+            <div class="showcase-window"><div class="showcase-bar"><span class="window-dots"><i></i><i></i><i></i></span><span>Главное меню</span></div><img src="assets/noban-menu-v9.svg" alt="Предпросмотр главного меню NoBan v9.0" width="641" height="315" loading="lazy"></div>
+            <figcaption><span><b>Главное меню</b><small>Выбор одного из профилей</small></span></figcaption>
           </figure>
           <figure class="showcase-card reveal reveal-delay-short">
-            <div class="showcase-window"><div class="showcase-bar"><span class="window-dots"><i></i><i></i><i></i></span><span>service.bat</span><span class="showcase-index">02 / SERVICE</span></div><img src="assets/noban-service-v9.svg" alt="Скриншот меню управления NoBan service v9.0" width="591" height="308" loading="lazy"></div>
-            <figcaption><span><b>Меню управления</b><small>Сервисные функции проекта</small></span><span class="caption-arrow">↗</span></figcaption>
+            <div class="showcase-window"><div class="showcase-bar"><span class="window-dots"><i></i><i></i><i></i></span><span>Управление</span></div><img src="assets/noban-service-v9.svg" alt="Скриншот меню управления NoBan service v9.0" width="591" height="308" loading="lazy"></div>
+            <figcaption><span><b>Меню управления</b><small>Сервисные функции проекта</small></span></figcaption>
           </figure>
         </div>
       </div>
     </section>
 
     <section class="release-section shell" id="release">
-      <div class="release-copy reveal"><span class="section-kicker">ЗАГРУЗКА</span><h2>Последняя версия.<br><span>Всегда актуальная.</span></h2><p>Сайт автоматически получает информацию о последнем опубликованном релизе NoBan с GitHub. Здесь отображается только одна — самая свежая — версия.</p><a class="text-link" href="https://github.com/voanechay42/NoBan/releases" target="_blank" rel="noopener noreferrer">История всех релизов <span>↗</span></a></div>
+      <div class="release-copy reveal"><h2>Последняя версия.<br><span>Всегда актуальная.</span></h2><p>Сайт автоматически получает информацию о последнем опубликованном релизе NoBan с GitHub. Здесь отображается только одна — самая свежая — версия.</p><a class="text-link" href="https://github.com/voanechay42/NoBan/releases" target="_blank" rel="noopener noreferrer">История всех релизов <span>↗</span></a></div>
       <div class="release-card reveal reveal-delay" aria-live="polite" aria-busy="true">
-        <div class="release-card-top"><span class="release-pill"><i></i> ПОСЛЕДНИЙ ПУБЛИЧНЫЙ РЕЛИЗ</span><span class="release-source">GITHUB</span></div>
+        <div class="release-card-top"><span class="release-pill"><i></i> ПОСЛЕДНИЙ ПУБЛИЧНЫЙ РЕЛИЗ</span></div>
         <div class="release-version-row"><div><span class="release-label">ТЕКУЩАЯ ВЕРСИЯ</span><h3 id="release-version">Загрузка…</h3></div><div class="release-date-wrap"><span class="release-label">ОПУБЛИКОВАНО</span><time id="release-date">—</time></div></div>
         <div class="release-divider"></div>
-        <div class="release-notes"><span class="release-label">ЧТО НОВОГО</span><ul id="release-notes"><li class="skeleton-line"></li><li class="skeleton-line skeleton-line--short"></li></ul></div>
-        <div class="release-actions"><a class="button button--accent release-download" id="release-download" href="https://github.com/voanechay42/NoBan/releases" target="_blank" rel="noopener noreferrer">Открыть релиз <span>↗</span></a><a class="release-all" href="https://github.com/voanechay42/NoBan/releases" target="_blank" rel="noopener noreferrer">Все релизы <span>↗</span></a></div>
+        <div class="release-notes"><span class="release-label">ЧТО НОВОГО</span><div id="release-notes" class="markdown-body"><p class="skeleton-line"></p><p class="skeleton-line skeleton-line--short"></p></div></div>
+        <div class="release-actions"><a class="button button--accent release-download" id="release-download" href="https://github.com/voanechay42/NoBan/releases" target="_blank" rel="noopener noreferrer">Начать пользоваться <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m-5 5 5-5 5 5M5 16v4h14v-4"/></svg></a><a class="release-all" href="https://github.com/voanechay42/NoBan/releases" target="_blank" rel="noopener noreferrer">Все релизы <span>↗</span></a></div>
         <p class="release-status" id="release-status">Получаем данные GitHub…</p>
       </div>
     </section>
 
     <section class="faq-section shell" id="faq">
-      <div class="section-heading section-heading--center reveal"><span class="section-kicker">FAQ</span><h2>Остались вопросы?</h2><p>Коротко о проекте и загрузке.</p></div>
+      <div class="section-heading section-heading--center reveal"><h2>Остались вопросы?</h2><p>Коротко о проекте и загрузке.</p></div>
       <div class="faq-list reveal">
-        <article class="faq-item"><h3><button type="button" aria-expanded="false">Что такое NoBan?<span class="faq-plus" aria-hidden="true"></span></button></h3><div class="faq-answer" hidden><p>NoBan — проект для Windows, который включает основной лаунчер с выбором профилей и отдельное меню управления сервисными функциями.</p></div></article>
-        <article class="faq-item"><h3><button type="button" aria-expanded="false">Где скачать актуальную версию?<span class="faq-plus" aria-hidden="true"></span></button></h3><div class="faq-answer" hidden><p>В блоке загрузки выше находится последний опубликованный релиз. Кнопка ведёт на файл релиза, а ссылка «Все релизы» открывает страницу проекта на GitHub.</p></div></article>
-        <article class="faq-item"><h3><button type="button" aria-expanded="false">Почему на превью версия отличается от загрузки?<span class="faq-plus" aria-hidden="true"></span></button></h3><div class="faq-answer" hidden><p>Превью показывают подготовленный интерфейс NoBan v9.0. Блок загрузки показывает только публично опубликованный релиз из GitHub — он обновится автоматически после публикации новой версии.</p></div></article>
+        <article class="faq-item"><h3><button type="button" aria-expanded="false">NoBan не подключается. Что проверить?<span class="faq-plus" aria-hidden="true"></span></button></h3><div class="faq-answer" hidden><p>Сначала проверь, работает ли интернет без NoBan. Закрой NoBan и открой обычный сайт. Если соединение восстановилось, вернись к последнему рабочему профилю. Если проблема повторяется, воспользуйся диагностикой и сбросом настроек в <code>service.bat</code>.</p></div></article>
+        <article class="faq-item"><h3><button type="button" aria-expanded="false">Интернет полностью пропал — что делать?<span class="faq-plus" aria-hidden="true"></span></button></h3><div class="faq-answer" hidden><p>Не меняй сразу несколько настроек. Закрой NoBan, проверь подключение к Wi-Fi или кабелю и перезапусти роутер, если проблема есть и без программы. Если без NoBan интернет работает, запусти диагностику в <code>service.bat</code> и восстанови стандартные настройки.</p></div></article>
+        <article class="faq-item"><h3><button type="button" aria-expanded="false">Как выбрать профиль?<span class="faq-plus" aria-hidden="true"></span></button></h3><div class="faq-answer" hidden><p>Открой главное меню NoBan и выбери профиль из списка. Если текущий вариант не подходит, останови его и попробуй другой. Не запускай несколько профилей одновременно.</p></div></article>
+        <article class="faq-item"><h3><button type="button" aria-expanded="false">Сайт не показывает последнюю версию. Это ошибка NoBan?<span class="faq-plus" aria-hidden="true"></span></button></h3><div class="faq-answer" hidden><p>Не обязательно. Информация о релизах загружается с GitHub. Если GitHub временно недоступен, сайт покажет сохранённые данные или предложит открыть страницу релизов напрямую. Сам сайт не устанавливает и не обновляет NoBan.</p></div></article>
+        <article class="faq-item"><h3><button type="button" aria-expanded="false">Где сообщить об ошибке?<span class="faq-plus" aria-hidden="true"></span></button></h3><div class="faq-answer" hidden><p>Создай обращение в разделе Issues репозитория NoBan. Укажи версию программы, версию Windows, выбранный профиль и шаги, после которых появилась проблема. Не прикладывай пароли и личные данные.</p><p><a class="text-link" href="https://github.com/voanechay42/NoBan/issues" target="_blank" rel="noopener noreferrer">Сообщить об ошибке</a></p></div></article>
       </div>
     </section>
 
-    <section class="closing shell reveal"><div class="closing-mark" aria-hidden="true">N</div><span class="section-kicker">NOBAN PROJECT</span><h2>Свой стиль.<br><span>Свой подход.</span></h2><p>Развиваем NoBan дальше — внимательно к деталям и стабильности.</p><a class="button button--accent" href="https://github.com/voanechay42/NoBan" target="_blank" rel="noopener noreferrer">Открыть GitHub <span>↗</span></a></section>
+    <section class="closing shell reveal"><div class="closing-mark" aria-hidden="true">N</div><h2>Свой стиль.<br><span>Свой подход.</span></h2><p>Развиваем NoBan дальше — внимательно к деталям и стабильности.</p><a class="button button--accent" href="https://github.com/voanechay42/NoBan" target="_blank" rel="noopener noreferrer">Открыть GitHub <span>↗</span></a></section>
   </main>
 
-  <footer class="site-footer"><div class="shell footer-inner"><a class="brand brand--footer" href="#top"><img src="assets/NoBan-logo.svg" alt="" width="30" height="30"><span>NoBan</span></a><p>Независимый проект для Windows.</p><a href="https://github.com/voanechay42/NoBan" target="_blank" rel="noopener noreferrer">GitHub <span>↗</span></a><span class="footer-copy">© <span id="current-year">2026</span> NoBan</span></div></footer>
+  <footer class="site-footer"><div class="shell footer-inner"><a class="brand brand--footer" href="#top"><img src="assets/NoBan-logo.svg" alt="" width="30" height="30"><span>NoBan</span></a><p>Независимый проект для Windows.</p><a href="https://github.com/voanechay42/NoBan" target="_blank" rel="noopener noreferrer">GitHub <span>↗</span></a><span class="footer-copy">© 2022 – 2026 NoBan</span></div></footer>
 </body>
 </html>
