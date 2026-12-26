@@ -121,28 +121,37 @@
   }
 
   async function loadProjectData() {
-    const cacheKey = "noban.projectData.v2";
+    const cacheKey = "noban.projectData.v3";
     let cached = null;
     try { cached = JSON.parse(localStorage.getItem(cacheKey) || "null"); } catch (_) {}
-    try {
-      const base = "https://api.github.com/repos/voanechay42/NoBan";
-      const [repoRaw, releasesRaw] = await Promise.all([
-        fetchWithTimeout(base, 10000),
-        fetchWithTimeout(RELEASE_API, 10000)
-      ]);
-      const repository = JSON.parse(repoRaw);
-      const releases = JSON.parse(releasesRaw);
-      if (!Array.isArray(releases)) throw new Error("GitHub вернул некорректный список релизов");
+    const base = "https://api.github.com/repos/voanechay42/NoBan";
+    const results = await Promise.allSettled([
+      fetchWithTimeout(base, 10000).then(JSON.parse),
+      fetchWithTimeout(RELEASE_API, 10000).then(JSON.parse)
+    ]);
+    const repository = results[0].status === "fulfilled" ? results[0].value : null;
+    const releases = results[1].status === "fulfilled" && Array.isArray(results[1].value) ? results[1].value : null;
+    const saved = cached || {};
+    let changed = false;
+
+    if (repository && Number.isFinite(Number(repository.stargazers_count))) {
+      const stars = Number(repository.stargazers_count);
+      byId("stat-stars").textContent = new Intl.NumberFormat("ru-RU").format(stars);
+      saved.stats = { ...(saved.stats || {}), stars };
+      changed = true;
+    } else if (saved.stats && Number.isFinite(Number(saved.stats.stars))) {
+      byId("stat-stars").textContent = new Intl.NumberFormat("ru-RU").format(saved.stats.stars);
+    } else {
+      byId("stat-stars").textContent = "—";
+    }
+
+    if (releases) {
       const downloads = releases.reduce((total, release) =>
         total + (Array.isArray(release.assets) ? release.assets.reduce((sum, asset) => sum + Number(asset.download_count || 0), 0) : 0), 0);
-      const stats = {
-        downloads,
-        stars: Number(repository.stargazers_count || 0),
-        savedAt: Date.now()
-      };
-      byId("stat-downloads").textContent = new Intl.NumberFormat("ru-RU").format(stats.downloads);
-      byId("stat-stars").textContent = new Intl.NumberFormat("ru-RU").format(stats.stars);
-      try { localStorage.setItem(cacheKey, JSON.stringify({ stats, releases })); } catch (_) {}
+      byId("stat-downloads").textContent = new Intl.NumberFormat("ru-RU").format(downloads);
+      saved.stats = { ...(saved.stats || {}), downloads };
+      saved.releases = releases;
+      changed = true;
       if (releases.length) {
         const release = normalizeRelease(releases[0]);
         renderRelease(release, "network");
@@ -153,19 +162,30 @@
         byId("release-status").textContent = "В репозитории пока нет опубликованных релизов.";
         releaseCard.setAttribute("aria-busy", "false");
       }
-    } catch (error) {
-      const fallback = cached && cached.stats ? cached : null;
-      if (fallback) {
-        byId("stat-downloads").textContent = new Intl.NumberFormat("ru-RU").format(fallback.stats.downloads);
-        byId("stat-stars").textContent = new Intl.NumberFormat("ru-RU").format(fallback.stats.stars);
-        if (Array.isArray(fallback.releases) && fallback.releases.length) renderRelease(normalizeRelease(fallback.releases[0]), "cache");
+    } else {
+      if (saved.stats && Number.isFinite(Number(saved.stats.downloads))) {
+        byId("stat-downloads").textContent = new Intl.NumberFormat("ru-RU").format(saved.stats.downloads);
       } else {
-        ["stat-downloads", "stat-stars"].forEach(id => byId(id).textContent = "—");
-        const status = byId("release-status");
-        if (status) status.textContent = "GitHub API временно недоступен. Открой страницу релизов напрямую.";
-        if (byId("release-version").textContent === "Загрузка…") byId("release-version").textContent = "Нет соединения";
-        releaseCard.setAttribute("aria-busy", "false");
+        byId("stat-downloads").textContent = "—";
       }
+      if (Array.isArray(saved.releases) && saved.releases.length) {
+        renderRelease(normalizeRelease(saved.releases[0]), "cache");
+      } else {
+        const cachedRelease = readCache();
+        if (cachedRelease) renderRelease(cachedRelease, "cache");
+        else {
+          byId("release-version").textContent = "Нет соединения";
+          byId("release-date").textContent = "Попробуйте позже";
+          byId("release-notes").textContent = "Откройте страницу GitHub, чтобы посмотреть последний опубликованный релиз.";
+          byId("release-download").href = RELEASES_URL;
+          byId("release-status").textContent = "GitHub API временно недоступен. Откройте релизы напрямую.";
+          releaseCard.setAttribute("aria-busy", "false");
+        }
+      }
+    }
+    if (changed) {
+      saved.savedAt = Date.now();
+      try { localStorage.setItem(cacheKey, JSON.stringify(saved)); } catch (_) {}
     }
   }
 
@@ -202,13 +222,7 @@
     if(!container.childNodes.length){const p=document.createElement("p");p.textContent="Описание изменений пока не добавлено.";container.appendChild(p);}
   }
 
-  function setupProfileBrowser(){
-    const options=Array.from(document.querySelectorAll(".profile-option"));
-    options.forEach((option,index)=>option.addEventListener("click",()=>{options.forEach(item=>{item.classList.remove("is-active");item.setAttribute("aria-pressed","false");});option.classList.add("is-active");option.setAttribute("aria-pressed","true");
-      const letter=option.dataset.profile;byId("profile-mark").textContent=letter;byId("profile-title").textContent="Профиль "+letter;
-      byId("profile-description").textContent="Этот профиль доступен в основном меню NoBan. Выбери его в лаунчере, чтобы запустить соответствующую конфигурацию.";byId("profile-counter").textContent=String(index+1).padStart(2,"0")+" / 18";
-    }));
-  }
+
   function setupMotion(){
     if(!window.matchMedia("(hover: hover) and (pointer: fine)").matches||window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
     document.querySelectorAll(".button").forEach(button=>{
