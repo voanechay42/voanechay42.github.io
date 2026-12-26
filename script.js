@@ -13,32 +13,31 @@
 
   function cleanMarkdown(value) {
     return String(value || "")
-      .replace(/`([^`]+)`/g, "$1")
-      .replace(/**([^*]+)**/g, "$1")
-      .replace(/*([^*]+)*/g, "$1")
-      .replace(/[([^]]+)]([^)]+)/g, "$1")
+      .replace(/\x60([^\x60]+)\x60/g, "$1")
+      .replace(/\*\*([^*]+)\*\*/g, "$1")
+      .replace(/\*([^*]+)\*/g, "$1")
+      .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
       .replace(/<[^>]*>/g, "")
       .trim();
   }
 
   function getReleaseNotes(body) {
-    const lines = String(body || "").split(/?
-/);
+    const lines = String(body || "").split(/\r?\n/);
     const notes = lines
       .map((line) => line.trim())
-      .filter((line) => /^[-*+]s+/.test(line))
-      .map((line) => cleanMarkdown(line.replace(/^[-*+]s+/, "")))
+      .filter((line) => /^[-*+]\s+/.test(line))
+      .map((line) => cleanMarkdown(line.replace(/^[-*+]\s+/, "")))
       .filter(Boolean)
       .slice(0, 4);
     if (notes.length) return notes;
-    const fallback = cleanMarkdown(body).replace(/s+/g, " ");
+    const fallback = cleanMarkdown(body).replace(/\s+/g, " ");
     return fallback ? [fallback.slice(0, 180)] : ["Описание изменений пока не добавлено."];
   }
 
   function normalizeRelease(data) {
     if (!data || !data.tag_name || !data.html_url) throw new Error("Некорректный ответ GitHub Releases");
     const assets = Array.isArray(data.assets) ? data.assets : [];
-    const archive = assets.find((asset) => /.zip$/i.test(asset.name || "")) || assets[0];
+    const archive = assets.find((asset) => /\.zip$/i.test(asset.name || "")) || assets[0];
     return {
       tag: String(data.tag_name),
       name: String(data.name || data.tag_name),
