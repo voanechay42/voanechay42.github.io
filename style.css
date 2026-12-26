@@ -115,3 +115,50 @@ html,body,body * ,body *::before,body *::after{font-family:"NoBan",sans-serif!im
 .terminal-card,.showcase-window{overflow:visible!important}
 .terminal-image,.showcase-window img{border-radius:18px;filter:drop-shadow(0 22px 34px rgba(0,0,0,.28))}
 @media(hover:none),(prefers-reduced-motion:reduce){.terminal-image,.showcase-window img{transform:none!important;transition:none!important}.button{transition:background .2s,border-color .2s!important}.button.is-pressed{transform:scale(.97)!important}}
+
+
+/* Final interaction fixes */
+.button::before{
+  background:radial-gradient(175px circle at var(--mx,50%) var(--my,50%),rgba(255,255,255,.32),transparent 72%)!important;
+}
+.terminal-card,.showcase-window{
+  overflow:hidden!important;
+  transform-style:preserve-3d;
+  will-change:transform;
+  transition:transform .58s cubic-bezier(.18,.85,.25,1),box-shadow .4s ease,border-color .3s ease!important;
+}
+.terminal-image,.showcase-window img{
+  transform:none!important;
+  transition:none!important;
+  filter:none!important;
+}
+.showcase-card:hover .showcase-window{transform:var(--frame-transform,none)}
+.markdown-body,.markdown-body *{min-width:0;max-width:100%}
+.markdown-body{overflow-wrap:anywhere;word-break:normal}
+.markdown-body ul,.markdown-body ol{display:block}
+.markdown-body li{
+  display:grid!important;
+  grid-template-columns:12px minmax(0,1fr);
+  align-items:start;
+  gap:8px;
+  min-width:0;
+  overflow-wrap:anywhere;
+  white-space:normal;
+}
+.markdown-body li::before{grid-column:1;grid-row:1}
+.markdown-body li{line-height:1.75}
+.markdown-body li code,.markdown-body li a{overflow-wrap:anywhere;word-break:break-word}
+.faq-answer{
+  overflow:hidden;
+  max-height:0;
+  opacity:0;
+  transform:translateY(-7px);
+  transition:max-height .68s cubic-bezier(.22,1,.36,1),opacity .48s ease,transform .68s cubic-bezier(.22,1,.36,1);
+  animation:none!important;
+}
+.faq-answer[hidden]{display:none!important}
+.faq-answer.is-opening,.faq-answer.is-open{opacity:1;transform:translateY(0)}
+@media(hover:none),(prefers-reduced-motion:reduce){
+  .terminal-card,.showcase-window{transition:none!important;transform:none!important}
+  .faq-answer{transition:none!important}
+}
