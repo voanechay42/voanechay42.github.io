@@ -120,73 +120,73 @@
     }
   }
 
+  async function tryJson(url, timeout = 9000) {
+    try { return JSON.parse(await fetchWithTimeout(url, timeout)); }
+    catch (_) { return null; }
+  }
+
   async function loadProjectData() {
-    const cacheKey = "noban.projectData.v3";
+    const cacheKey = "noban.projectData.v4";
     let cached = null;
     try { cached = JSON.parse(localStorage.getItem(cacheKey) || "null"); } catch (_) {}
     const base = "https://api.github.com/repos/voanechay42/NoBan";
-    const results = await Promise.allSettled([
-      fetchWithTimeout(base, 10000).then(JSON.parse),
-      fetchWithTimeout(RELEASE_API, 10000).then(JSON.parse)
+    const [repoData, releases, starBadge, downloadBadge, versionBadge] = await Promise.all([
+      tryJson(base),
+      tryJson(base + "/releases?per_page=100"),
+      tryJson("https://img.shields.io/github/stars/voanechay42/NoBan.json"),
+      tryJson("https://img.shields.io/github/downloads/voanechay42/NoBan/total.json"),
+      tryJson("https://img.shields.io/github/v/release/voanechay42/NoBan.json")
     ]);
-    const repository = results[0].status === "fulfilled" ? results[0].value : null;
-    const releases = results[1].status === "fulfilled" && Array.isArray(results[1].value) ? results[1].value : null;
     const saved = cached || {};
-    let changed = false;
+    saved.stats = saved.stats || {};
 
-    if (repository && Number.isFinite(Number(repository.stargazers_count))) {
-      const stars = Number(repository.stargazers_count);
-      byId("stat-stars").textContent = new Intl.NumberFormat("ru-RU").format(stars);
-      saved.stats = { ...(saved.stats || {}), stars };
-      changed = true;
-    } else if (saved.stats && Number.isFinite(Number(saved.stats.stars))) {
-      byId("stat-stars").textContent = new Intl.NumberFormat("ru-RU").format(saved.stats.stars);
-    } else {
-      byId("stat-stars").textContent = "—";
-    }
+    const stars = repoData && Number.isFinite(Number(repoData.stargazers_count))
+      ? Number(repoData.stargazers_count)
+      : starBadge && Number.isFinite(Number(String(starBadge.value).replace(/,/g, "")))
+        ? Number(String(starBadge.value).replace(/,/g, "")) : saved.stats.stars;
+    const downloads = Array.isArray(releases)
+      ? releases.reduce((total, release) => total + (Array.isArray(release.assets)
+          ? release.assets.reduce((sum, asset) => sum + Number(asset.download_count || 0), 0) : 0), 0)
+      : downloadBadge && Number.isFinite(Number(String(downloadBadge.value).replace(/,/g, "")))
+        ? Number(String(downloadBadge.value).replace(/,/g, "")) : saved.stats.downloads;
 
-    if (releases) {
-      const downloads = releases.reduce((total, release) =>
-        total + (Array.isArray(release.assets) ? release.assets.reduce((sum, asset) => sum + Number(asset.download_count || 0), 0) : 0), 0);
-      byId("stat-downloads").textContent = new Intl.NumberFormat("ru-RU").format(downloads);
-      saved.stats = { ...(saved.stats || {}), downloads };
+    byId("stat-stars").textContent = Number.isFinite(Number(stars)) ? new Intl.NumberFormat("ru-RU").format(Number(stars)) : "—";
+    byId("stat-downloads").textContent = Number.isFinite(Number(downloads)) ? new Intl.NumberFormat("ru-RU").format(Number(downloads)) : "—";
+
+    let releaseData = Array.isArray(releases) && releases.length ? releases[0] : null;
+    if (releaseData) {
+      const release = normalizeRelease(releaseData);
+      renderRelease(release, "network");
+      try { localStorage.setItem(CACHE_KEY, JSON.stringify({ release, savedAt: Date.now() })); } catch (_) {}
+      checkVersionConsistency(release.tag);
       saved.releases = releases;
-      changed = true;
-      if (releases.length) {
-        const release = normalizeRelease(releases[0]);
-        renderRelease(release, "network");
-        try { localStorage.setItem(CACHE_KEY, JSON.stringify({ release, savedAt: Date.now() })); } catch (_) {}
-        checkVersionConsistency(release.tag);
+    } else {
+      const cachedRelease = readCache();
+      const badgeVersion = versionBadge && versionBadge.value ? String(versionBadge.value) : "";
+      if (cachedRelease) {
+        renderRelease(cachedRelease, "cache");
+      } else if (badgeVersion && badgeVersion !== "unknown" && badgeVersion !== "none") {
+        const fallbackRelease = {
+          tag: badgeVersion, name: "NoBan v" + badgeVersion, publishedAt: "",
+          body: "Не удалось получить описание релиза из GitHub API. Открой страницу релиза, чтобы посмотреть изменения.",
+          url: RELEASES_URL, downloadUrl: RELEASES_URL, assetName: "Все релизы NoBan"
+        };
+        renderRelease(fallbackRelease, "cache");
+        byId("release-status").textContent = "Версия получена через резервный источник. Подробности доступны на GitHub.";
       } else {
-        byId("release-version").textContent = "Релизов пока нет";
-        byId("release-status").textContent = "В репозитории пока нет опубликованных релизов.";
+        byId("release-version").textContent = "GitHub недоступен";
+        byId("release-date").textContent = "Попробуйте позже";
+        byId("release-notes").textContent = "Не удалось получить данные о релизе. Откройте страницу GitHub напрямую.";
+        byId("release-download").href = RELEASES_URL;
+        byId("release-status").textContent = "GitHub API и резервный источник временно недоступны.";
         releaseCard.setAttribute("aria-busy", "false");
       }
-    } else {
-      if (saved.stats && Number.isFinite(Number(saved.stats.downloads))) {
-        byId("stat-downloads").textContent = new Intl.NumberFormat("ru-RU").format(saved.stats.downloads);
-      } else {
-        byId("stat-downloads").textContent = "—";
-      }
-      if (Array.isArray(saved.releases) && saved.releases.length) {
-        renderRelease(normalizeRelease(saved.releases[0]), "cache");
-      } else {
-        const cachedRelease = readCache();
-        if (cachedRelease) renderRelease(cachedRelease, "cache");
-        else {
-          byId("release-version").textContent = "Нет соединения";
-          byId("release-date").textContent = "Попробуйте позже";
-          byId("release-notes").textContent = "Откройте страницу GitHub, чтобы посмотреть последний опубликованный релиз.";
-          byId("release-download").href = RELEASES_URL;
-          byId("release-status").textContent = "GitHub API временно недоступен. Откройте релизы напрямую.";
-          releaseCard.setAttribute("aria-busy", "false");
-        }
-      }
     }
-    if (changed) {
-      saved.savedAt = Date.now();
-      try { localStorage.setItem(cacheKey, JSON.stringify(saved)); } catch (_) {}
-    }
+
+    if (Number.isFinite(Number(stars))) saved.stats.stars = Number(stars);
+    if (Number.isFinite(Number(downloads))) saved.stats.downloads = Number(downloads);
+    saved.savedAt = Date.now();
+    try { localStorage.setItem(cacheKey, JSON.stringify(saved)); } catch (_) {}
   }
 
 
@@ -224,21 +224,57 @@
 
 
   function setupMotion(){
-    if(!window.matchMedia("(hover: hover) and (pointer: fine)").matches||window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
-    document.querySelectorAll(".button").forEach(button=>{
-      let dx=0,dy=0;
-      button.addEventListener("pointermove",event=>{const r=button.getBoundingClientRect(),x=(event.clientX-r.left)/r.width,y=(event.clientY-r.top)/r.height;dx=x-.5;dy=y-.5;
-        button.style.setProperty("--mx",(x*100)+"%");button.style.setProperty("--my",(y*100)+"%");
-        if(!button.classList.contains("is-pressed"))button.style.transform="translate3d("+(dx*5)+"px,"+(dy*3)+"px,0) scaleX("+(1+Math.abs(dx)*.065)+") scaleY("+(1-Math.abs(dx)*.018)+")";});
-      const reset=()=>{button.classList.remove("is-pressed");button.style.transform="";};
-      button.addEventListener("pointerleave",reset);
-      button.addEventListener("pointerdown",()=>{button.classList.add("is-pressed");button.style.transform="scale(1.055)";});
-      button.addEventListener("pointerup",()=>{button.classList.remove("is-pressed");button.style.transform="";});
-      button.addEventListener("pointercancel",reset);
+    const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!finePointer || reduceMotion) return;
+
+    document.querySelectorAll(".button").forEach((button) => {
+      button.addEventListener("pointermove", (event) => {
+        const rect = button.getBoundingClientRect();
+        const x = (event.clientX - rect.left) / rect.width;
+        const y = (event.clientY - rect.top) / rect.height;
+        const dx = (x - .5) * 2;
+        const dy = (y - .5) * 2;
+        button.style.setProperty("--mx", (x * 100) + "%");
+        button.style.setProperty("--my", (y * 100) + "%");
+        button.style.setProperty("--button-sx", String(1 + Math.abs(dx) * .075));
+        button.style.setProperty("--button-sy", String(1 - Math.abs(dx) * .025));
+        button.style.setProperty("--button-x", (dx * 2.5) + "px");
+        button.style.setProperty("--button-y", (dy * 1.2) + "px");
+      });
+      const reset = () => {
+        button.classList.remove("is-pressed");
+        button.style.setProperty("--button-sx", "1");
+        button.style.setProperty("--button-sy", "1");
+        button.style.setProperty("--button-x", "0px");
+        button.style.setProperty("--button-y", "0px");
+      };
+      button.addEventListener("pointerdown", () => button.classList.add("is-pressed"));
+      button.addEventListener("pointerup", () => button.classList.remove("is-pressed"));
+      button.addEventListener("pointercancel", reset);
+      button.addEventListener("pointerleave", reset);
     });
-    document.querySelectorAll(".showcase-window,.hero-visual").forEach(frame=>{const img=frame.querySelector("img");if(!img)return;
-      frame.addEventListener("pointermove",event=>{const r=frame.getBoundingClientRect(),x=(event.clientX-r.left)/r.width-.5,y=(event.clientY-r.top)/r.height-.5;img.style.setProperty("--image-x",(x*8)+"px");img.style.setProperty("--image-y",(y*6)+"px");img.style.setProperty("--image-scale","1.018");});
-      frame.addEventListener("pointerleave",()=>{img.style.setProperty("--image-x","0px");img.style.setProperty("--image-y","0px");img.style.setProperty("--image-scale","1");});
+
+    document.querySelectorAll(".showcase-window,.hero-visual").forEach((frame) => {
+      const img = frame.querySelector("img");
+      if (!img) return;
+      frame.addEventListener("pointermove", (event) => {
+        const rect = frame.getBoundingClientRect();
+        const x = (event.clientX - rect.left) / rect.width - .5;
+        const y = (event.clientY - rect.top) / rect.height - .5;
+        img.style.setProperty("--image-x", (x * 22) + "px");
+        img.style.setProperty("--image-y", (y * 16) + "px");
+        img.style.setProperty("--image-rx", (-y * 1.8) + "deg");
+        img.style.setProperty("--image-ry", (x * 2.4) + "deg");
+        img.style.setProperty("--image-scale", "1.045");
+      });
+      frame.addEventListener("pointerleave", () => {
+        img.style.setProperty("--image-x", "0px");
+        img.style.setProperty("--image-y", "0px");
+        img.style.setProperty("--image-rx", "0deg");
+        img.style.setProperty("--image-ry", "0deg");
+        img.style.setProperty("--image-scale", "1");
+      });
     });
   }
 
@@ -289,6 +325,8 @@
     revealItems.forEach((item) => item.classList.add("is-visible"));
   }
 
-  byId("current-year").textContent = String(new Date().getFullYear());
-  setupMotion(); loadProjectData();
+  const currentYear = byId("current-year");
+  if (currentYear) currentYear.textContent = String(new Date().getFullYear());
+  setupMotion();
+  loadProjectData();
 })();
