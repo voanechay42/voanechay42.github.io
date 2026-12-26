@@ -112,3 +112,29 @@ Prefer vanilla HTML/CSS/JavaScript; do not introduce a build system or framework
 - Do not add a multi-version download grid; show only the latest release plus a link to all releases.
 - Do not copy Topka Product 1:1.
 - Do not publish unverified v9.0 details before that release exists in the public GitHub repository.
+
+
+## Current implementation status
+
+The first landing-page implementation is now present on `noban-website-redesign-plan`; the default `main` branch remains unchanged.
+
+Implemented in this branch:
+- Replaced the old full-screen countdown page with the NoBan landing-page structure.
+- Added responsive navigation, hero, feature cards, interface showcase, latest-release panel, FAQ and footer.
+- Added the NoBan logo asset and interface visuals. The launcher panel is a scalable vector preview based on the supplied screenshot; the service panel uses the supplied screenshot.
+- Added GitHub Releases integration for the latest public release only.
+- Added `service/version.txt` consistency checking, a 14-day local cache, timeout handling and a graceful GitHub-unavailable state.
+- Added safe text rendering for release notes, keyboard-accessible navigation/FAQ controls and reduced-motion handling.
+
+Initial checks completed:
+- JavaScript syntax check passed.
+- HTML internal section links were checked.
+- CSS parser reported no top-level syntax errors.
+- Release rendering was tested with a mocked GitHub response.
+- Cached-release fallback was tested with a simulated network failure.
+
+Still required before merging:
+- Visual review in a real browser at desktop, tablet and mobile widths.
+- Confirm the final launcher preview treatment and all page copy.
+- Check the live GitHub Pages build from the feature branch or a temporary preview.
+- Final manual review and approval.
