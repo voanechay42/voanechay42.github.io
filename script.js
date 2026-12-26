@@ -1,357 +1,405 @@
-(() => {
-  "use strict";
-  document.documentElement.classList.add("js");
+/* ---------- Защита от выделения / "Исследовать элемент" ---------- */
 
-  const RELEASE_API = "https://api.github.com/repos/voanechay42/NoBan/releases?per_page=100";
-  const VERSION_URL = "https://raw.githubusercontent.com/voanechay42/NoBan/main/service/version.txt";
-  const RELEASES_URL = "https://github.com/voanechay42/NoBan/releases";
-  const CACHE_KEY = "noban.latestRelease.v1";
-  const CACHE_MAX_AGE = 1000 * 60 * 60 * 24 * 14;
+document.addEventListener("contextmenu", (e) => e.preventDefault());
+document.addEventListener("selectstart", (e) => e.preventDefault());
+document.addEventListener("dragstart", (e) => e.preventDefault());
 
-  const byId = (id) => document.getElementById(id);
-  const releaseCard = document.querySelector(".release-card");
+document.addEventListener("keydown", (e) => {
+    const key = e.key.toLowerCase();
 
-  function cleanMarkdown(value) {
-    return String(value || "")
-      .replace(/\x60([^\x60]+)\x60/g, "$1")
-      .replace(/\*\*([^*]+)\*\*/g, "$1")
-      .replace(/\*([^*]+)\*/g, "$1")
-      .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
-      .replace(/<[^>]*>/g, "")
-      .trim();
-  }
-
-  function getReleaseNotes(body) {
-    const lines = String(body || "").split(/\r?\n/);
-    const notes = lines
-      .map((line) => line.trim())
-      .filter((line) => /^[-*+]\s+/.test(line))
-      .map((line) => cleanMarkdown(line.replace(/^[-*+]\s+/, "")))
-      .filter(Boolean)
-      .slice(0, 4);
-    if (notes.length) return notes;
-    const fallback = cleanMarkdown(body).replace(/\s+/g, " ");
-    return fallback ? [fallback.slice(0, 180)] : ["Описание изменений пока не добавлено."];
-  }
-
-  function normalizeRelease(data) {
-    if (!data || !data.tag_name || !data.html_url) throw new Error("Некорректный ответ GitHub Releases");
-    const assets = Array.isArray(data.assets) ? data.assets : [];
-    const archive = assets.find((asset) => /\.zip$/i.test(asset.name || "")) || assets[0];
-    return {
-      tag: String(data.tag_name),
-      name: String(data.name || data.tag_name),
-      publishedAt: data.published_at || data.created_at || "",
-      body: String(data.body || ""),
-      url: String(data.html_url),
-      downloadUrl: archive && archive.browser_download_url ? String(archive.browser_download_url) : String(data.html_url),
-      assetName: archive && archive.name ? String(archive.name) : "Открыть страницу релиза"
-    };
-  }
-
-  function renderRelease(release, source) {
-    byId("release-version").textContent = release.name || release.tag;
-    const date = byId("release-date");
-    if (release.publishedAt) {
-      const parsed = new Date(release.publishedAt);
-      if (!Number.isNaN(parsed.getTime())) {
-        date.dateTime = parsed.toISOString();
-        date.textContent = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long", year: "numeric" }).format(parsed);
-      } else {
-        date.textContent = "Дата не указана";
-      }
-    } else {
-      date.textContent = "Дата не указана";
+    // F12
+    if (e.key === "F12") {
+        e.preventDefault();
+        return false;
     }
 
-    const notesList = byId("release-notes");
-    renderGithubMarkdown(notesList, release.body || "Описание изменений пока не добавлено.");
-    byId("stat-version").textContent = release.tag;
-
-    const download = byId("release-download");
-    download.href = release.downloadUrl || release.url || RELEASES_URL;
-    download.textContent = "Начать пользоваться";
-    const arrow = document.createElement("span");
-    arrow.setAttribute("aria-hidden", "true");
-    arrow.innerHTML = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m-5 5 5-5 5 5M5 16v4h14v-4"/></svg>';
-    download.appendChild(arrow);
-    download.title = release.assetName || "Открыть последний релиз";
-    download.target = "_blank";
-    download.rel = "noopener noreferrer";
-
-    const status = byId("release-status");
-    status.textContent = source === "cache" ? "Показаны сохранённые данные: GitHub временно недоступен." : "Данные загружены напрямую из GitHub Releases.";
-    releaseCard.setAttribute("aria-busy", "false");
-  }
-
-  function readCache() {
-    try {
-      const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
-      if (!cached || !cached.release || !cached.savedAt) return null;
-      if (Date.now() - cached.savedAt > CACHE_MAX_AGE) return null;
-      return cached.release;
-    } catch (_) {
-      return null;
-    }
-  }
-
-  async function fetchWithTimeout(url, timeout = 9000) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeout);
-    try {
-      const response = await fetch(url, { signal: controller.signal, cache: "default", headers: { Accept: "application/vnd.github+json" } });
-      if (!response.ok) throw new Error("HTTP " + response.status);
-      return await response.text();
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-
-  async function checkVersionConsistency(tag) {
-    try {
-      const raw = await fetchWithTimeout(VERSION_URL, 6000);
-      const version = raw.trim().replace(/^v/i, "");
-      const releaseVersion = String(tag).trim().replace(/^v/i, "");
-      if (version && releaseVersion && version !== releaseVersion) {
-        byId("release-status").textContent = "Релиз загружен. Обнаружено расхождение с service/version.txt — показана версия опубликованного релиза.";
-      }
-    } catch (_) {
-      // version.txt is a secondary check; release metadata remains authoritative.
-    }
-  }
-
-  async function tryJson(url, timeout = 9000) {
-    try { return JSON.parse(await fetchWithTimeout(url, timeout)); }
-    catch (_) { return null; }
-  }
-
-  async function loadProjectData() {
-    const cacheKey = "noban.projectData.v4";
-    let cached = null;
-    try { cached = JSON.parse(localStorage.getItem(cacheKey) || "null"); } catch (_) {}
-    const base = "https://api.github.com/repos/voanechay42/NoBan";
-    const [repoData, releases, starBadge, downloadBadge, versionBadge] = await Promise.all([
-      tryJson(base),
-      tryJson(base + "/releases?per_page=100"),
-      tryJson("https://img.shields.io/github/stars/voanechay42/NoBan.json"),
-      tryJson("https://img.shields.io/github/downloads/voanechay42/NoBan/total.json"),
-      tryJson("https://img.shields.io/github/v/release/voanechay42/NoBan.json")
-    ]);
-    const saved = cached || {};
-    saved.stats = saved.stats || {};
-
-    const stars = repoData && Number.isFinite(Number(repoData.stargazers_count))
-      ? Number(repoData.stargazers_count)
-      : starBadge && Number.isFinite(Number(String(starBadge.value).replace(/,/g, "")))
-        ? Number(String(starBadge.value).replace(/,/g, "")) : saved.stats.stars;
-    const downloads = Array.isArray(releases)
-      ? releases.reduce((total, release) => total + (Array.isArray(release.assets)
-          ? release.assets.reduce((sum, asset) => sum + Number(asset.download_count || 0), 0) : 0), 0)
-      : downloadBadge && Number.isFinite(Number(String(downloadBadge.value).replace(/,/g, "")))
-        ? Number(String(downloadBadge.value).replace(/,/g, "")) : saved.stats.downloads;
-
-    byId("stat-stars").textContent = Number.isFinite(Number(stars)) ? new Intl.NumberFormat("ru-RU").format(Number(stars)) : "—";
-    byId("stat-downloads").textContent = Number.isFinite(Number(downloads)) ? new Intl.NumberFormat("ru-RU").format(Number(downloads)) : "—";
-
-    let releaseData = Array.isArray(releases) && releases.length ? releases[0] : null;
-    if (releaseData) {
-      const release = normalizeRelease(releaseData);
-      renderRelease(release, "network");
-      try { localStorage.setItem(CACHE_KEY, JSON.stringify({ release, savedAt: Date.now() })); } catch (_) {}
-      checkVersionConsistency(release.tag);
-      saved.releases = releases;
-    } else {
-      const cachedRelease = readCache();
-      const badgeVersion = versionBadge && versionBadge.value ? String(versionBadge.value) : "";
-      if (cachedRelease) {
-        renderRelease(cachedRelease, "cache");
-      } else if (badgeVersion && badgeVersion !== "unknown" && badgeVersion !== "none") {
-        const fallbackRelease = {
-          tag: badgeVersion, name: "NoBan v" + badgeVersion, publishedAt: "",
-          body: "Не удалось получить описание релиза из GitHub API. Открой страницу релиза, чтобы посмотреть изменения.",
-          url: RELEASES_URL, downloadUrl: RELEASES_URL, assetName: "Все релизы NoBan"
-        };
-        renderRelease(fallbackRelease, "cache");
-        byId("release-status").textContent = "Версия получена через резервный источник. Подробности доступны на GitHub.";
-      } else {
-        byId("release-version").textContent = "GitHub недоступен";
-        byId("release-date").textContent = "Попробуйте позже";
-        byId("release-notes").textContent = "Не удалось получить данные о релизе. Откройте страницу GitHub напрямую.";
-        byId("release-download").href = RELEASES_URL;
-        byId("release-status").textContent = "GitHub API и резервный источник временно недоступны.";
-        releaseCard.setAttribute("aria-busy", "false");
-      }
+    // Ctrl/Cmd + Shift + I / J / C
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && ["i", "j", "c"].includes(key)) {
+        e.preventDefault();
+        return false;
     }
 
-    if (Number.isFinite(Number(stars))) saved.stats.stars = Number(stars);
-    if (Number.isFinite(Number(downloads))) saved.stats.downloads = Number(downloads);
-    saved.savedAt = Date.now();
-    try { localStorage.setItem(cacheKey, JSON.stringify(saved)); } catch (_) {}
-  }
-
-
-  function appendInlineMarkdown(parent, source) {
-    const pattern = /(\[[^\]]+\]\(https?:\/\/[^\s)]+\)|\*\*[^*]+\*\*|__[^_]+__|\x60[^\x60]+\x60|\*[^*]+\*|_[^_]+_)/g;
-    let last = 0, match;
-    while ((match = pattern.exec(source))) {
-      parent.appendChild(document.createTextNode(source.slice(last, match.index)));
-      const token = match[0]; let node;
-      if (token.startsWith("[")) { const parts=token.match(/^\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/); node=document.createElement("a");node.textContent=parts[1];node.href=parts[2];node.target="_blank";node.rel="noopener noreferrer"; }
-      else if (token.startsWith("`")) { node=document.createElement("code");node.textContent=token.slice(1,-1); }
-      else if (token.startsWith("**")||token.startsWith("__")) { node=document.createElement("strong");node.textContent=token.slice(2,-2); }
-      else { node=document.createElement("em");node.textContent=token.slice(1,-1); }
-      parent.appendChild(node);last=pattern.lastIndex;
+    // Ctrl/Cmd + U (view-source) / S (save)
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && ["u", "s"].includes(key)) {
+        e.preventDefault();
+        return false;
     }
-    parent.appendChild(document.createTextNode(source.slice(last)));
-  }
-  function renderGithubMarkdown(container, markdown) {
-    container.replaceChildren();const lines=String(markdown||"").replace(/\r/g,"").split("\n");
-    let list=null,paragraph=[],code=false,codeLines=[];
-    const flush=()=>{if(!paragraph.length)return;const p=document.createElement("p");appendInlineMarkdown(p,paragraph.join(" "));container.appendChild(p);paragraph=[];};
-    for(const raw of lines){const line=raw.trim();
-      if(line.startsWith("```")){flush();list=null;if(!code){code=true;codeLines=[];}else{const pre=document.createElement("pre"),el=document.createElement("code");el.textContent=codeLines.join("\n");pre.appendChild(el);container.appendChild(pre);code=false;}continue;}
-      if(code){codeLines.push(raw);continue;}if(!line){flush();list=null;continue;}
-      if(/^---+$/.test(line)){flush();list=null;container.appendChild(document.createElement("hr"));continue;}
-      const heading=line.match(/^(#{1,3})\s+(.+)$/);if(heading){flush();list=null;const h=document.createElement("h"+(heading[1].length+1));appendInlineMarkdown(h,heading[2]);container.appendChild(h);continue;}
-      if(line.startsWith(">")){flush();list=null;const q=document.createElement("blockquote");appendInlineMarkdown(q,line.replace(/^>\s?/,""));container.appendChild(q);continue;}
-      const bullet=line.match(/^[-*+]\s+(.+)$/),numbered=line.match(/^\d+[.)]\s+(.+)$/);
-      if(bullet||numbered){flush();const kind=numbered?"ol":"ul";if(!list||list.tagName.toLowerCase()!==kind){list=document.createElement(kind);container.appendChild(list);}const li=document.createElement("li");appendInlineMarkdown(li,(bullet||numbered)[1]);list.appendChild(li);continue;}
-      list=null;paragraph.push(line);
+
+    // Ctrl/Cmd + A (select all)
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && key === "a") {
+        e.preventDefault();
+        return false;
     }
-    flush();if(code){const pre=document.createElement("pre"),el=document.createElement("code");el.textContent=codeLines.join("\n");pre.appendChild(el);container.appendChild(pre);}
-    if(!container.childNodes.length){const p=document.createElement("p");p.textContent="Описание изменений пока не добавлено.";container.appendChild(p);}
-  }
+});
 
+/* ---------- Countdown (flip digits) ---------- */
 
-  function setupMotion(){
-    const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!finePointer || reduceMotion) return;
+const targetDate = new Date("2026-12-31T21:00:00Z").getTime();
 
-    document.querySelectorAll(".button").forEach((button) => {
-      button.addEventListener("pointermove", (event) => {
-        const rect = button.getBoundingClientRect();
-        const x = (event.clientX - rect.left) / rect.width;
-        const y = (event.clientY - rect.top) / rect.height;
-        const dx = (x - .5) * 2;
-        const dy = (y - .5) * 2;
-        button.style.setProperty("--mx", (x * 100) + "%");
-        button.style.setProperty("--my", (y * 100) + "%");
-        button.style.setProperty("--button-sx", String(1 + Math.abs(dx) * .075));
-        button.style.setProperty("--button-sy", String(1 - Math.abs(dx) * .025));
-        button.style.setProperty("--button-x", (dx * 2.5) + "px");
-        button.style.setProperty("--button-y", (dy * 1.2) + "px");
-      });
-      const reset = () => {
-        button.classList.remove("is-pressed");
-        button.style.setProperty("--button-sx", "1");
-        button.style.setProperty("--button-sy", "1");
-        button.style.setProperty("--button-x", "0px");
-        button.style.setProperty("--button-y", "0px");
-      };
-      button.addEventListener("pointerdown", () => button.classList.add("is-pressed"));
-      button.addEventListener("pointerup", () => button.classList.remove("is-pressed"));
-      button.addEventListener("pointercancel", reset);
-      button.addEventListener("pointerleave", reset);
-    });
+const counters = {
+    days: document.getElementById("days"),
+    hours: document.getElementById("hours"),
+    minutes: document.getElementById("minutes"),
+    seconds: document.getElementById("seconds")
+};
 
-    document.querySelectorAll(".showcase-window,.terminal-card").forEach((frame) => {
-      frame.addEventListener("pointermove", (event) => {
-        const rect = frame.getBoundingClientRect();
-        const x = (event.clientX - rect.left) / rect.width - .5;
-        const y = (event.clientY - rect.top) / rect.height - .5;
-        const tx = (x * 9).toFixed(2) + "px";
-        const ty = (y * 7).toFixed(2) + "px";
-        const rx = (-y * 2.2).toFixed(2) + "deg";
-        const ry = (x * 3).toFixed(2) + "deg";
-        const base = frame.classList.contains("terminal-card") ? "rotate(1.2deg) " : "";
-        frame.style.transform = base + "translate3d(" + tx + "," + ty + ",0) rotateX(" + rx + ") rotateY(" + ry + ") scale(1.018)";
-      });
-      frame.addEventListener("pointerleave", () => { frame.style.transform = ""; });
-    });
-  }
+const countdown = document.getElementById("countdown");
 
-  const menuToggle = document.querySelector(".menu-toggle");
-  const navLinks = document.querySelector(".nav-links");
-  if (menuToggle && navLinks) {
-    menuToggle.addEventListener("click", () => {
-      const open = menuToggle.getAttribute("aria-expanded") !== "true";
-      menuToggle.setAttribute("aria-expanded", String(open));
-      menuToggle.setAttribute("aria-label", open ? "Закрыть меню" : "Открыть меню");
-      navLinks.classList.toggle("is-open", open);
-    });
-    navLinks.querySelectorAll("a").forEach((link) => link.addEventListener("click", () => {
-      menuToggle.setAttribute("aria-expanded", "false");
-      menuToggle.setAttribute("aria-label", "Открыть меню");
-      navLinks.classList.remove("is-open");
-    }));
-    document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") {
-        menuToggle.setAttribute("aria-expanded", "false");
-        menuToggle.setAttribute("aria-label", "Открыть меню");
-        navLinks.classList.remove("is-open");
-      }
-    });
-  }
+function setValue(el, newValue) {
+    const str = String(newValue).padStart(2, "0");
 
-  document.querySelectorAll(".faq-item button").forEach((button) => {
-    button.addEventListener("click", () => {
-      const opening = button.getAttribute("aria-expanded") !== "true";
-      button.setAttribute("aria-expanded", String(opening));
-      const answer = button.closest(".faq-item").querySelector(".faq-answer");
-      if (opening) {
-        answer.hidden = false;
-        answer.style.maxHeight = "0px";
-        answer.style.opacity = "0";
-        answer.style.transform = "translateY(-7px)";
-        requestAnimationFrame(() => {
-          answer.style.maxHeight = answer.scrollHeight + "px";
-          answer.style.opacity = "1";
-          answer.style.transform = "translateY(0)";
-          answer.addEventListener("transitionend", function finish(event) {
-            if (event.propertyName !== "max-height" || button.getAttribute("aria-expanded") !== "true") return;
-            answer.style.maxHeight = "none";
-            answer.removeEventListener("transitionend", finish);
-          });
-        });
-      } else {
-        answer.style.maxHeight = answer.scrollHeight + "px";
-        answer.style.opacity = "1";
-        answer.style.transform = "translateY(0)";
-        requestAnimationFrame(() => {
-          answer.style.maxHeight = "0px";
-          answer.style.opacity = "0";
-          answer.style.transform = "translateY(-7px)";
-        });
-        answer.addEventListener("transitionend", function finish(event) {
-          if (event.propertyName !== "max-height" || button.getAttribute("aria-expanded") !== "false") return;
-          answer.hidden = true;
-          answer.style.maxHeight = "";
-          answer.style.opacity = "";
-          answer.style.transform = "";
-          answer.removeEventListener("transitionend", finish);
-        });
-      }
-    });
-  });
+    // Создаём недостающие слоты
+    while (el.children.length < str.length) {
+        const i = el.children.length;
+        const slot = document.createElement("span");
+        slot.className = "digit-slot";
 
-  const revealItems = document.querySelectorAll(".reveal");
-  if ("IntersectionObserver" in window && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    const observer = new IntersectionObserver((entries, currentObserver) => {
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add("is-visible");
-          currentObserver.unobserve(entry.target);
+        const digit = document.createElement("span");
+        digit.className = "digit";
+        digit.textContent = str[i];
+
+        slot.appendChild(digit);
+        slot.dataset.value = str[i];
+        el.appendChild(slot);
+    }
+
+    // Убираем лишние слоты
+    while (el.children.length > str.length) {
+        el.lastElementChild.remove();
+    }
+
+    // Точечный флип только изменившихся слотов
+    for (let i = 0; i < str.length; i++) {
+        const slot = el.children[i];
+        if (slot.dataset.value !== str[i]) {
+            flipSlot(slot, str[i]);
+            slot.dataset.value = str[i];
         }
-      });
-    }, { threshold: 0.12, rootMargin: "0px 0px -35px 0px" });
-    revealItems.forEach((item) => observer.observe(item));
-  } else {
-    revealItems.forEach((item) => item.classList.add("is-visible"));
-  }
+    }
+}
 
-  const currentYear = byId("current-year");
-  if (currentYear) currentYear.textContent = String(new Date().getFullYear());
-  setupMotion();
-  loadProjectData();
-})();
+function flipSlot(slot, newChar) {
+    // Все существующие цифры отправляем на выход и подчищаем
+    slot.querySelectorAll(".digit").forEach((d) => {
+        d.classList.remove("digit-in");
+        d.classList.add("digit-out");
+        setTimeout(() => {
+            if (d.parentNode === slot) d.remove();
+        }, 400);
+    });
+
+    // Новая цифра — сверху, с анимацией
+    const newDigit = document.createElement("span");
+    newDigit.className = "digit digit-in";
+    newDigit.textContent = newChar;
+    slot.appendChild(newDigit);
+}
+
+function updateCountdown() {
+    const difference = targetDate - Date.now();
+
+    if (difference <= 0) {
+        countdown.innerHTML = '<span class="time-value">Событие началось</span>';
+        return;
+    }
+
+    const days = Math.floor(difference / (1000 * 60 * 60 * 24));
+    const hours = Math.floor((difference / (1000 * 60 * 60)) % 24);
+    const minutes = Math.floor((difference / (1000 * 60)) % 60);
+    const seconds = Math.floor((difference / 1000) % 60);
+
+    setValue(counters.days, String(days).padStart(2, "0"));
+    setValue(counters.hours, String(hours).padStart(2, "0"));
+    setValue(counters.minutes, String(minutes).padStart(2, "0"));
+    setValue(counters.seconds, String(seconds).padStart(2, "0"));
+}
+
+updateCountdown();
+setInterval(updateCountdown, 1000);
+
+/* ---------- Mouse tracking (снежинки) ---------- */
+
+const mouse = { x: -9999, y: -9999, active: false };
+
+window.addEventListener("mousemove", (e) => {
+    mouse.x = e.clientX;
+    mouse.y = e.clientY;
+    mouse.active = true;
+});
+
+window.addEventListener("mouseleave", () => {
+    mouse.active = false;
+});
+
+window.addEventListener("touchmove", (e) => {
+    const t = e.touches[0];
+    if (t) {
+        mouse.x = t.clientX;
+        mouse.y = t.clientY;
+        mouse.active = true;
+    }
+}, { passive: true });
+
+window.addEventListener("touchend", () => {
+    mouse.active = false;
+});
+
+/* ---------- Stars: случайные буквы ---------- */
+
+const starEls = Array.from(document.querySelectorAll(".star"));
+const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+function randomLetter(exclude) {
+    let letter;
+    do {
+        letter = LETTERS[Math.floor(Math.random() * LETTERS.length)];
+    } while (letter === exclude);
+    return letter;
+}
+
+function runStarCycle(el) {
+    const seq = [];
+    let prev = null;
+    for (let i = 0; i < 3; i++) {
+        const l = randomLetter(prev);
+        seq.push(l);
+        prev = l;
+    }
+
+    el.classList.add("is-letter");
+
+    let i = 0;
+    function step() {
+        if (i < seq.length) {
+            el.textContent = seq[i];
+            i++;
+            setTimeout(step, 160);
+        } else {
+            el.textContent = "*";
+            el.classList.remove("is-letter");
+            scheduleStar(el);
+        }
+    }
+    step();
+}
+
+function scheduleStar(el) {
+    const delay = 1500 + Math.random() * 5000;
+    setTimeout(() => runStarCycle(el), delay);
+}
+
+starEls.forEach((el) => {
+    setTimeout(() => scheduleStar(el), Math.random() * 3000);
+});
+
+/* ---------- Background dots ---------- */
+
+const dotsCanvas = document.getElementById("dotsCanvas");
+const dotsCtx = dotsCanvas.getContext("2d");
+
+let dots = [];
+let dotsW = 0;
+let dotsH = 0;
+let dotsTime = 0;
+
+function initDots() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    dotsW = window.innerWidth;
+    dotsH = window.innerHeight;
+
+    dotsCanvas.width = dotsW * dpr;
+    dotsCanvas.height = dotsH * dpr;
+    dotsCanvas.style.width = dotsW + "px";
+    dotsCanvas.style.height = dotsH + "px";
+    dotsCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    dots = [];
+
+    const spacing = 34;
+    const cols = Math.ceil(dotsW / spacing) + 1;
+    const rows = Math.ceil(dotsH / spacing) + 1;
+
+    for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++) {
+            dots.push({
+                x: x * spacing,
+                y: y * spacing,
+                phase: Math.random() * Math.PI * 2,
+                speed: 0.5 + Math.random() * 1.8,
+                base: 0.03 + Math.random() * 0.05,
+                amp: 0.14 + Math.random() * 0.26,
+                size: 0.7 + Math.random() * 1.0,
+                waveOffset: Math.random() * Math.PI * 2
+            });
+        }
+    }
+}
+
+function drawDots(dtSec) {
+    dotsTime += dtSec;
+    dotsCtx.clearRect(0, 0, dotsW, dotsH);
+
+    for (const d of dots) {
+        const pulse = (Math.sin(d.phase + dotsTime * d.speed) + 1) * 0.5;
+        const spatial =
+            (Math.sin(d.x * 0.012 + d.y * 0.009 + dotsTime * 1.1 + d.waveOffset) + 1) * 0.5;
+
+        const combined = pulse * 0.55 + spatial * 0.45;
+        const alpha = d.base + combined * d.amp;
+
+        dotsCtx.beginPath();
+        dotsCtx.arc(d.x, d.y, d.size, 0, Math.PI * 2);
+        dotsCtx.fillStyle = `rgba(235, 235, 235, ${alpha})`;
+        dotsCtx.fill();
+
+        if (alpha > 0.14) {
+            dotsCtx.beginPath();
+            dotsCtx.arc(d.x, d.y, d.size * 3.2, 0, Math.PI * 2);
+            dotsCtx.fillStyle = `rgba(220, 220, 220, ${alpha * 0.18})`;
+            dotsCtx.fill();
+        }
+    }
+}
+
+/* ---------- Snowflakes ---------- */
+
+const snowCanvas = document.getElementById("snowCanvas");
+const snowCtx = snowCanvas.getContext("2d");
+
+let snowflakes = [];
+let snowW = 0;
+let snowH = 0;
+
+const PUSH_RADIUS = 150;
+const PUSH_FORCE = 1800;
+
+function initSnow() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    snowW = window.innerWidth;
+    snowH = window.innerHeight;
+
+    snowCanvas.width = snowW * dpr;
+    snowCanvas.height = snowH * dpr;
+    snowCanvas.style.width = snowW + "px";
+    snowCanvas.style.height = snowH + "px";
+    snowCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const density = Math.floor((snowW * snowH) / 9000);
+    const count = Math.max(70, Math.min(220, density));
+
+    snowflakes = [];
+    for (let i = 0; i < count; i++) {
+        snowflakes.push(createSnowflake(true));
+    }
+}
+
+function createSnowflake(anywhere) {
+    const r = 0.8 + Math.random() * 2.4;
+    return {
+        x: Math.random() * snowW,
+        y: anywhere ? Math.random() * snowH : -10,
+        vx: (Math.random() - 0.5) * 20,
+        vy: 20 + Math.random() * 35 + r * 10,
+        r,
+        alpha: 0.25 + Math.random() * 0.65,
+        sway: Math.random() * Math.PI * 2,
+        swaySpeed: 0.4 + Math.random() * 0.9,
+        swayAmp: 8 + Math.random() * 16
+    };
+}
+
+function updateSnow(dtSec) {
+    snowCtx.clearRect(0, 0, snowW, snowH);
+
+    for (const f of snowflakes) {
+        if (mouse.active) {
+            const dx = f.x - mouse.x;
+            const dy = f.y - mouse.y;
+            const d2 = dx * dx + dy * dy;
+
+            if (d2 < PUSH_RADIUS * PUSH_RADIUS && d2 > 0.01) {
+                const d = Math.sqrt(d2);
+                const force = (1 - d / PUSH_RADIUS);
+                f.vx += (dx / d) * force * PUSH_FORCE * dtSec;
+                f.vy += (dy / d) * force * PUSH_FORCE * dtSec;
+            }
+        }
+
+        f.vx *= Math.pow(0.88, dtSec * 60);
+
+        const baseFall = 20 + f.r * 18;
+        f.vy += (baseFall - f.vy) * Math.min(1, dtSec * 3);
+
+        f.sway += dtSec * f.swaySpeed;
+        const swayX = Math.cos(f.sway) * f.swayAmp;
+
+        f.x += (f.vx + swayX) * dtSec;
+        f.y += f.vy * dtSec;
+
+        if (f.y > snowH + 10) {
+            f.y = -10;
+            f.x = Math.random() * snowW;
+            f.vx = (Math.random() - 0.5) * 20;
+            f.vy = baseFall;
+        }
+        if (f.x < -20) f.x = snowW + 20;
+        if (f.x > snowW + 20) f.x = -20;
+
+        snowCtx.beginPath();
+        snowCtx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        snowCtx.fillStyle = `rgba(255, 255, 255, ${f.alpha})`;
+        snowCtx.fill();
+    }
+}
+
+/* ---------- Loop ---------- */
+
+let lastTime = performance.now();
+let rafId = null;
+
+function loop(now) {
+    const dtMs = Math.min(now - lastTime, 50);
+    lastTime = now;
+    const dtSec = dtMs / 1000;
+
+    drawDots(dtSec);
+    updateSnow(dtSec);
+
+    rafId = requestAnimationFrame(loop);
+}
+
+function startLoop() {
+    lastTime = performance.now();
+    rafId = requestAnimationFrame(loop);
+}
+
+function stopLoop() {
+    if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+    }
+}
+
+/* ---------- Resize ---------- */
+
+let resizeTimeout = null;
+window.addEventListener("resize", () => {
+    clearTimeout(resizeTimeout);
+    resizeTimeout = setTimeout(() => {
+        initDots();
+        initSnow();
+    }, 150);
+});
+
+/* ---------- Visibility ---------- */
+
+document.addEventListener("visibilitychange", () => {
+    if (document.hidden) stopLoop();
+    else startLoop();
+});
+
+/* ---------- Init ---------- */
+
+initDots();
+initSnow();
+startLoop();
