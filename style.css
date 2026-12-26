@@ -88,3 +88,30 @@ button,.button,input,textarea,select{font-family:NoBan,sans-serif}
 
 /* Controls use a compact system face; page copy stays in NoBan.ttf */
 .button,.button *,button,.menu-toggle{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-weight:650;letter-spacing:-.025em}
+
+/* One typeface across the entire page */
+@font-face{font-family:"NoBan";src:url("assets/NoBan.ttf") format("truetype");font-style:normal;font-weight:100 900;font-display:swap}
+html,body,body * ,body *::before,body *::after{font-family:"NoBan",sans-serif!important}
+
+/* Apple-inspired elastic controls: no hover lift */
+.button{
+  --button-sx:1;--button-sy:1;--button-x:0px;--button-y:0px;
+  transform:translate3d(var(--button-x),var(--button-y),0) scale(var(--button-sx),var(--button-sy));
+  transform-origin:center;
+  border-radius:999px!important;
+  transition:transform .62s cubic-bezier(.16,1.42,.34,1),background .25s ease,box-shadow .3s ease,border-color .25s ease!important;
+  box-shadow:inset 0 .5px 0 rgba(255,255,255,.52),inset 0 -.5px 0 rgba(255,255,255,.22),0 8px 26px rgba(0,0,0,.12)!important;
+}
+.button:hover{transform:translate3d(var(--button-x),var(--button-y),0) scale(var(--button-sx),var(--button-sy))!important}
+.button.is-pressed{--button-sx:.94!important;--button-sy:.91!important;transition:transform .42s cubic-bezier(.2,1.6,.35,1)!important}
+.button::before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;border-radius:inherit;opacity:0;background:radial-gradient(125px circle at var(--mx,50%) var(--my,50%),rgba(255,255,255,.34),transparent 72%);transition:opacity .2s ease}
+.button:hover::before{opacity:1}
+.button>*{position:relative;z-index:1}
+.terminal-image,.showcase-window img{
+  display:block;transform:translate3d(var(--image-x,0px),var(--image-y,0px),0) rotateX(var(--image-rx,0deg)) rotateY(var(--image-ry,0deg)) scale(var(--image-scale,1));
+  transform-origin:center;transition:transform .24s cubic-bezier(.2,.8,.2,1),filter .3s ease;
+  will-change:transform;
+}
+.terminal-card,.showcase-window{overflow:visible!important}
+.terminal-image,.showcase-window img{border-radius:18px;filter:drop-shadow(0 22px 34px rgba(0,0,0,.28))}
+@media(hover:none),(prefers-reduced-motion:reduce){.terminal-image,.showcase-window img{transform:none!important;transition:none!important}.button{transition:background .2s,border-color .2s!important}.button.is-pressed{transform:scale(.97)!important}}
