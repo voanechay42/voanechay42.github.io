@@ -255,26 +255,19 @@
       button.addEventListener("pointerleave", reset);
     });
 
-    document.querySelectorAll(".showcase-window,.hero-visual").forEach((frame) => {
-      const img = frame.querySelector("img");
-      if (!img) return;
+    document.querySelectorAll(".showcase-window,.terminal-card").forEach((frame) => {
       frame.addEventListener("pointermove", (event) => {
         const rect = frame.getBoundingClientRect();
         const x = (event.clientX - rect.left) / rect.width - .5;
         const y = (event.clientY - rect.top) / rect.height - .5;
-        img.style.setProperty("--image-x", (x * 22) + "px");
-        img.style.setProperty("--image-y", (y * 16) + "px");
-        img.style.setProperty("--image-rx", (-y * 1.8) + "deg");
-        img.style.setProperty("--image-ry", (x * 2.4) + "deg");
-        img.style.setProperty("--image-scale", "1.045");
+        const tx = (x * 9).toFixed(2) + "px";
+        const ty = (y * 7).toFixed(2) + "px";
+        const rx = (-y * 2.2).toFixed(2) + "deg";
+        const ry = (x * 3).toFixed(2) + "deg";
+        const base = frame.classList.contains("terminal-card") ? "rotate(1.2deg) " : "";
+        frame.style.transform = base + "translate3d(" + tx + "," + ty + ",0) rotateX(" + rx + ") rotateY(" + ry + ") scale(1.018)";
       });
-      frame.addEventListener("pointerleave", () => {
-        img.style.setProperty("--image-x", "0px");
-        img.style.setProperty("--image-y", "0px");
-        img.style.setProperty("--image-rx", "0deg");
-        img.style.setProperty("--image-ry", "0deg");
-        img.style.setProperty("--image-scale", "1");
-      });
+      frame.addEventListener("pointerleave", () => { frame.style.transform = ""; });
     });
   }
 
@@ -303,10 +296,42 @@
 
   document.querySelectorAll(".faq-item button").forEach((button) => {
     button.addEventListener("click", () => {
-      const expanded = button.getAttribute("aria-expanded") === "true";
-      button.setAttribute("aria-expanded", String(!expanded));
+      const opening = button.getAttribute("aria-expanded") !== "true";
+      button.setAttribute("aria-expanded", String(opening));
       const answer = button.closest(".faq-item").querySelector(".faq-answer");
-      answer.hidden = expanded;
+      if (opening) {
+        answer.hidden = false;
+        answer.style.maxHeight = "0px";
+        answer.style.opacity = "0";
+        answer.style.transform = "translateY(-7px)";
+        requestAnimationFrame(() => {
+          answer.style.maxHeight = answer.scrollHeight + "px";
+          answer.style.opacity = "1";
+          answer.style.transform = "translateY(0)";
+          answer.addEventListener("transitionend", function finish(event) {
+            if (event.propertyName !== "max-height" || button.getAttribute("aria-expanded") !== "true") return;
+            answer.style.maxHeight = "none";
+            answer.removeEventListener("transitionend", finish);
+          });
+        });
+      } else {
+        answer.style.maxHeight = answer.scrollHeight + "px";
+        answer.style.opacity = "1";
+        answer.style.transform = "translateY(0)";
+        requestAnimationFrame(() => {
+          answer.style.maxHeight = "0px";
+          answer.style.opacity = "0";
+          answer.style.transform = "translateY(-7px)";
+        });
+        answer.addEventListener("transitionend", function finish(event) {
+          if (event.propertyName !== "max-height" || button.getAttribute("aria-expanded") !== "false") return;
+          answer.hidden = true;
+          answer.style.maxHeight = "";
+          answer.style.opacity = "";
+          answer.style.transform = "";
+          answer.removeEventListener("transitionend", finish);
+        });
+      }
     });
   });
 
