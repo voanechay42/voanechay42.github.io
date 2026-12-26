@@ -2,7 +2,7 @@
   "use strict";
   document.documentElement.classList.add("js");
 
-  const RELEASE_API = "https://api.github.com/repos/voanechay42/NoBan/releases/latest";
+  const RELEASE_API = "https://api.github.com/repos/voanechay42/NoBan/releases?per_page=100";
   const VERSION_URL = "https://raw.githubusercontent.com/voanechay42/NoBan/main/service/version.txt";
   const RELEASES_URL = "https://github.com/voanechay42/NoBan/releases";
   const CACHE_KEY = "noban.latestRelease.v1";
@@ -99,7 +99,7 @@
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeout);
     try {
-      const response = await fetch(url, { signal: controller.signal, cache: "no-store", headers: { Accept: "application/vnd.github+json" } });
+      const response = await fetch(url, { signal: controller.signal, cache: "default", headers: { Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" } });
       if (!response.ok) throw new Error("HTTP " + response.status);
       return await response.text();
     } finally {
@@ -120,29 +120,50 @@
     }
   }
 
-  async function loadLatestRelease() {
-    const cached = readCache();
+  async function loadProjectData() {
+    const cacheKey = "noban.projectData.v2";
+    let cached = null;
+    try { cached = JSON.parse(localStorage.getItem(cacheKey) || "null"); } catch (_) {}
     try {
-      const raw = await fetchWithTimeout(RELEASE_API);
-      const release = normalizeRelease(JSON.parse(raw));
-      renderRelease(release, "network");
-      try { localStorage.setItem(CACHE_KEY, JSON.stringify({ release, savedAt: Date.now() })); } catch (_) { /* storage may be disabled */ }
-      await checkVersionConsistency(release.tag);
-    } catch (error) {
-      if (cached) {
-        renderRelease(cached, "cache");
+      const base = "https://api.github.com/repos/voanechay42/NoBan";
+      const [repoRaw, releasesRaw] = await Promise.all([
+        fetchWithTimeout(base, 10000),
+        fetchWithTimeout(RELEASE_API, 10000)
+      ]);
+      const repository = JSON.parse(repoRaw);
+      const releases = JSON.parse(releasesRaw);
+      if (!Array.isArray(releases)) throw new Error("GitHub вернул некорректный список релизов");
+      const downloads = releases.reduce((total, release) =>
+        total + (Array.isArray(release.assets) ? release.assets.reduce((sum, asset) => sum + Number(asset.download_count || 0), 0) : 0), 0);
+      const stats = {
+        downloads,
+        stars: Number(repository.stargazers_count || 0),
+        savedAt: Date.now()
+      };
+      byId("stat-downloads").textContent = new Intl.NumberFormat("ru-RU").format(stats.downloads);
+      byId("stat-stars").textContent = new Intl.NumberFormat("ru-RU").format(stats.stars);
+      try { localStorage.setItem(cacheKey, JSON.stringify({ stats, releases })); } catch (_) {}
+      if (releases.length) {
+        const release = normalizeRelease(releases[0]);
+        renderRelease(release, "network");
+        try { localStorage.setItem(CACHE_KEY, JSON.stringify({ release, savedAt: Date.now() })); } catch (_) {}
+        checkVersionConsistency(release.tag);
       } else {
-        byId("release-version").textContent = "Не удалось загрузить";
-        byId("release-date").textContent = "Попробуйте позже";
-        const list = byId("release-notes");
-        list.replaceChildren();
-        const item = document.createElement("p");
-        item.textContent = "Откройте страницу GitHub, чтобы посмотреть последний опубликованный релиз.";
-        list.appendChild(item);
-        const download = byId("release-download");
-        download.href = RELEASES_URL;
-        download.textContent = "Открыть GitHub Releases ↗";
-        byId("release-status").textContent = "Не удалось связаться с GitHub. Информация не подменяется демонстрационными данными.";
+        byId("release-version").textContent = "Релизов пока нет";
+        byId("release-status").textContent = "В репозитории пока нет опубликованных релизов.";
+        releaseCard.setAttribute("aria-busy", "false");
+      }
+    } catch (error) {
+      const fallback = cached && cached.stats ? cached : null;
+      if (fallback) {
+        byId("stat-downloads").textContent = new Intl.NumberFormat("ru-RU").format(fallback.stats.downloads);
+        byId("stat-stars").textContent = new Intl.NumberFormat("ru-RU").format(fallback.stats.stars);
+        if (Array.isArray(fallback.releases) && fallback.releases.length) renderRelease(normalizeRelease(fallback.releases[0]), "cache");
+      } else {
+        ["stat-downloads", "stat-stars"].forEach(id => byId(id).textContent = "—");
+        const status = byId("release-status");
+        if (status) status.textContent = "GitHub API временно недоступен. Открой страницу релизов напрямую.";
+        if (byId("release-version").textContent === "Загрузка…") byId("release-version").textContent = "Нет соединения";
         releaseCard.setAttribute("aria-busy", "false");
       }
     }
@@ -180,13 +201,7 @@
     flush();if(code){const pre=document.createElement("pre"),el=document.createElement("code");el.textContent=codeLines.join("\n");pre.appendChild(el);container.appendChild(pre);}
     if(!container.childNodes.length){const p=document.createElement("p");p.textContent="Описание изменений пока не добавлено.";container.appendChild(p);}
   }
-  async function loadProjectStats(){
-    const base="https://api.github.com/repos/voanechay42/NoBan";
-    try{const [repoRaw,releasesRaw]=await Promise.all([fetchWithTimeout(base),fetchWithTimeout(base+"/releases?per_page=100")]);const repo=JSON.parse(repoRaw),releases=JSON.parse(releasesRaw);
-      const downloads=releases.reduce((total,release)=>total+(Array.isArray(release.assets)?release.assets.reduce((sum,asset)=>sum+Number(asset.download_count||0),0):0),0);
-      byId("stat-downloads").textContent=new Intl.NumberFormat("ru-RU").format(downloads);byId("stat-stars").textContent=new Intl.NumberFormat("ru-RU").format(Number(repo.stargazers_count||0));
-    }catch(_){["stat-downloads","stat-stars"].forEach(id=>byId(id).textContent="—");}
-  }
+
   function setupProfileBrowser(){
     const options=Array.from(document.querySelectorAll(".profile-option"));
     options.forEach((option,index)=>option.addEventListener("click",()=>{options.forEach(item=>{item.classList.remove("is-active");item.setAttribute("aria-pressed","false");});option.classList.add("is-active");option.setAttribute("aria-pressed","true");
@@ -197,12 +212,15 @@
   function setupMotion(){
     if(!window.matchMedia("(hover: hover) and (pointer: fine)").matches||window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
     document.querySelectorAll(".button").forEach(button=>{
-      button.addEventListener("pointermove",event=>{const r=button.getBoundingClientRect(),x=(event.clientX-r.left)/r.width,y=(event.clientY-r.top)/r.height,dx=x-.5,dy=y-.5;
-        button.style.setProperty("--mx",(x*100)+"%");button.style.setProperty("--my",(y*100)+"%");button.style.transform="translate3d("+(dx*7)+"px,"+(dy*5)+"px,0) scaleX("+(1+Math.abs(dx)*.035)+") scaleY("+(1-Math.abs(dx)*.012)+")";});
-      button.addEventListener("pointerleave",()=>{button.style.transform="";button.classList.remove("is-pressed");});
+      let dx=0,dy=0;
+      button.addEventListener("pointermove",event=>{const r=button.getBoundingClientRect(),x=(event.clientX-r.left)/r.width,y=(event.clientY-r.top)/r.height;dx=x-.5;dy=y-.5;
+        button.style.setProperty("--mx",(x*100)+"%");button.style.setProperty("--my",(y*100)+"%");
+        if(!button.classList.contains("is-pressed"))button.style.transform="translate3d("+(dx*5)+"px,"+(dy*3)+"px,0) scaleX("+(1+Math.abs(dx)*.065)+") scaleY("+(1-Math.abs(dx)*.018)+")";});
+      const reset=()=>{button.classList.remove("is-pressed");button.style.transform="";};
+      button.addEventListener("pointerleave",reset);
       button.addEventListener("pointerdown",()=>{button.classList.add("is-pressed");button.style.transform="scale(1.055)";});
       button.addEventListener("pointerup",()=>{button.classList.remove("is-pressed");button.style.transform="";});
-      button.addEventListener("pointercancel",()=>{button.classList.remove("is-pressed");button.style.transform="";});
+      button.addEventListener("pointercancel",reset);
     });
     document.querySelectorAll(".showcase-window,.hero-visual").forEach(frame=>{const img=frame.querySelector("img");if(!img)return;
       frame.addEventListener("pointermove",event=>{const r=frame.getBoundingClientRect(),x=(event.clientX-r.left)/r.width-.5,y=(event.clientY-r.top)/r.height-.5;img.style.setProperty("--image-x",(x*8)+"px");img.style.setProperty("--image-y",(y*6)+"px");img.style.setProperty("--image-scale","1.018");});
@@ -258,5 +276,5 @@
   }
 
   byId("current-year").textContent = String(new Date().getFullYear());
-  setupProfileBrowser(); setupMotion(); loadProjectStats(); loadLatestRelease();
+  setupMotion(); loadProjectData();
 })();
